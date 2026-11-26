@@ -27,6 +27,7 @@ object UpdateManager {
     private const val LATEST_URL = "https://api.github.com/repos/Sabbag-Rad/KioskBrowser-updates/releases/latest"
     private const val TIMEOUT_MS = 8_000
     const val STALE_MS = 6L * 60 * 60 * 1000
+    private const val RETRY_MS = 2L * 60 * 1000
 
     data class Release(
         val version: String,
@@ -43,6 +44,7 @@ object UpdateManager {
     @Volatile var lastError: String? = null
 
     private val checking = AtomicBoolean(false)
+    private val waiting = mutableListOf<() -> Unit>()
     private val main by lazy { Handler(Looper.getMainLooper()) } // lazy: las pruebas JVM no tienen Looper
 
     // ---------------------------------------------------------------- lógica pura
@@ -88,7 +90,12 @@ object UpdateManager {
     // ---------------------------------------------------------------- consulta
 
     fun check(context: Context, done: (() -> Unit)? = null) {
-        if (!checking.compareAndSet(false, true)) return
+        // Si ya hay una consulta en curso (p. ej. la de KioskApp al abrir), su final avisa también a este llamador.
+        val start = synchronized(waiting) {
+            done?.let { waiting += it }
+            checking.compareAndSet(false, true)
+        }
+        if (!start) return
         Thread {
             try {
                 latest = fetchLatest()
@@ -101,14 +108,19 @@ object UpdateManager {
                 )
             } finally {
                 lastCheckAt = System.currentTimeMillis()
-                checking.set(false)
-                if (done != null) main.post { done() }
+                val callbacks = synchronized(waiting) {
+                    checking.set(false)
+                    waiting.toList().also { waiting.clear() }
+                }
+                if (callbacks.isNotEmpty()) main.post { callbacks.forEach { it() } }
             }
         }.start()
     }
 
     fun checkIfStale(context: Context, maxAgeMs: Long = STALE_MS, done: () -> Unit) {
-        if (lastCheckAt == 0L || System.currentTimeMillis() - lastCheckAt > maxAgeMs) check(context, done) else done()
+        // Tras un fallo (p. ej. sin red al encender) se reintenta pronto en vez de esperar horas.
+        val maxAge = if (lastError != null) RETRY_MS else maxAgeMs
+        if (checking.get() || lastCheckAt == 0L || System.currentTimeMillis() - lastCheckAt > maxAge) check(context, done) else done()
     }
 
     /** null = aún no hay publicaciones (404). */

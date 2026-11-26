@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Halo difuso violeta (esquina inferior). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <gradient
+        android:endColor="@android:color/transparent"
+        android:gradientRadius="160dp"
+        android:startColor="@color/glow_secondary"
+        android:type="radial" />
+</shape>

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Paleta modo claro. Los mismos nombres se redefinen en values-night/colors.xml. -->
+<resources>
+    <color name="ic_launcher_background">#4F46E5</color>
+
+    <color name="c_primary">#4F46E5</color>
+    <color name="c_on_primary">#FFFFFF</color>
+    <color name="c_primary_container">#E0E7FF</color>
+    <color name="c_on_primary_container">#1E1B4B</color>
+    <color name="c_secondary">#7C3AED</color>
+    <color name="c_on_secondary">#FFFFFF</color>
+    <color name="c_secondary_container">#EDE9FE</color>
+    <color name="c_on_secondary_container">#2E1065</color>
+    <color name="c_tertiary">#0284C7</color>
+    <color name="c_on_tertiary">#FFFFFF</color>
+    <color name="c_tertiary_container">#E0F2FE</color>
+    <color name="c_on_tertiary_container">#0C4A6E</color>
+    <color name="c_error">#DC2626</color>
+    <color name="c_on_error">#FFFFFF</color>
+    <color name="c_error_container">#FEE2E2</color>
+    <color name="c_on_error_container">#7F1D1D</color>
+
+    <color name="c_background">#F5F7FF</color>
+    <color name="c_on_background">#0F172A</color>
+    <color name="c_surface">#FFFFFF</color>
+    <color name="c_on_surface">#0F172A</color>
+    <color name="c_surface_variant">#E8EBF7</color>
+    <color name="c_on_surface_variant">#475569</color>
+    <color name="c_outline">#94A3B8</color>
+    <color name="c_outline_variant">#D9DEEC</color>
+    <color name="c_surface_lowest">#FFFFFF</color>
+    <color name="c_surface_low">#FFFFFF</color>
+    <color name="c_surface_container">#F1F3FC</color>
+    <color name="c_surface_high">#EBEEF9</color>
+    <color name="c_surface_highest">#E4E8F5</color>
+
+    <color name="bg_start">#F7F8FF</color>
+    <color name="bg_end">#E6E9FB</color>
+    <color name="glow">#334F46E5</color>
+    <color name="glow_secondary">#287C3AED</color>
+    <color name="hero_start">#4F46E5</color>
+    <color name="hero_end">#7C3AED</color>
+
+    <color name="status_ok">#15803D</color>
+    <color name="status_warning">#B45309</color>
+    <color name="status_info">#4338CA</color>
+    <color name="status_error">#B91C1C</color>
+</resources>

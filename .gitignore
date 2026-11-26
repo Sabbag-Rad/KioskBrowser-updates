@@ -1,0 +1,19 @@
+# Compilación y caché
+build/
+.gradle/
+.kotlin/
+*.apk
+*.aab
+apk/
+
+# Entorno local (ruta del SDK) y llaves: nunca al repositorio
+local.properties
+*.jks
+*.keystore
+keystore.properties
+
+# IDE y herramientas locales
+.idea/
+*.iml
+.claude/
+graphify-out/

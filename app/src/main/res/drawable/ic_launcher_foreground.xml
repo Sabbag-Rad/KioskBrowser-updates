@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Logo: pantalla con candado (kiosko). Lienzo 108x108, dentro de la zona segura 66dp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Marco de la pantalla -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M30,32h48v36h-48z M34,36v28h40v-28z" />
+    <!-- Pie y base -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M50,68h8v6h-8z M40,74h28v4h-28z" />
+    <!-- Candado -->
+    <path
+        android:fillColor="#67E8F9"
+        android:pathData="M47,49h14v11h-14z" />
+    <path
+        android:fillColor="#67E8F9"
+        android:pathData="M49,49v-3a5,5 0 0 1 10,0v3h-2.5v-3a2.5,2.5 0 0 0 -5,0v3z" />
+</vector>

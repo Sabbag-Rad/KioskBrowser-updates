@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Paleta modo oscuro: azul noche con acentos índigo y violeta. -->
+<resources>
+    <color name="c_primary">#A5B4FC</color>
+    <color name="c_on_primary">#1E1B4B</color>
+    <color name="c_primary_container">#3730A3</color>
+    <color name="c_on_primary_container">#E0E7FF</color>
+    <color name="c_secondary">#C4B5FD</color>
+    <color name="c_on_secondary">#2E1065</color>
+    <color name="c_secondary_container">#5B21B6</color>
+    <color name="c_on_secondary_container">#EDE9FE</color>
+    <color name="c_tertiary">#7DD3FC</color>
+    <color name="c_on_tertiary">#0C4A6E</color>
+    <color name="c_tertiary_container">#075985</color>
+    <color name="c_on_tertiary_container">#E0F2FE</color>
+    <color name="c_error">#F87171</color>
+    <color name="c_on_error">#450A0A</color>
+    <color name="c_error_container">#7F1D1D</color>
+    <color name="c_on_error_container">#FEE2E2</color>
+
+    <color name="c_background">#0B1020</color>
+    <color name="c_on_background">#E2E8F0</color>
+    <color name="c_surface">#121833</color>
+    <color name="c_on_surface">#E2E8F0</color>
+    <color name="c_surface_variant">#1E2547</color>
+    <color name="c_on_surface_variant">#94A3B8</color>
+    <color name="c_outline">#475569</color>
+    <color name="c_outline_variant">#273055</color>
+    <color name="c_surface_lowest">#0B1020</color>
+    <color name="c_surface_low">#141B38</color>
+    <color name="c_surface_container">#182040</color>
+    <color name="c_surface_high">#1D2649</color>
+    <color name="c_surface_highest">#232D54</color>
+
+    <color name="bg_start">#0B1020</color>
+    <color name="bg_end">#161C3A</color>
+    <color name="glow">#404F46E5</color>
+    <color name="glow_secondary">#307C3AED</color>
+    <color name="hero_start">#4338CA</color>
+    <color name="hero_end">#6D28D9</color>
+
+    <color name="status_ok">#4ADE80</color>
+    <color name="status_warning">#FBBF24</color>
+    <color name="status_info">#A5B4FC</color>
+    <color name="status_error">#F87171</color>
+</resources>

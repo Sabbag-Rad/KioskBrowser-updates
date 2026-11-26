@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Margen lateral del contenido; crece en tablets (values-w600dp, values-w840dp). -->
+    <dimen name="content_padding_h">20dp</dimen>
+</resources>

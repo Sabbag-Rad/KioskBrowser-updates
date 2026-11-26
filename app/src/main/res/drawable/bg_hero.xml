@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tarjeta principal: degradado índigo -> violeta, mismo radio que la tarjeta. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <corners android:radius="28dp" />
+    <gradient
+        android:angle="315"
+        android:endColor="@color/hero_end"
+        android:startColor="@color/hero_start" />
+</shape>

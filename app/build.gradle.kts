@@ -11,8 +11,8 @@ android {
         applicationId = "com.kiosk.browser"
         minSdk = 24
         targetSdk = 35
-        versionCode = 9
-        versionName = "1.8"
+        versionCode = 8
+        versionName = "1.7"
     }
 
     // Firma de publicación: las propiedades viven en ~/.gradle/gradle.properties (nunca en el repo).

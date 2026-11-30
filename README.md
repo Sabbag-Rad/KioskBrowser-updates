@@ -1,6 +1,8 @@
-# KioskBrowser — actualizaciones
+# KioskBrowser
 
-Este repositorio solo publica los APK de KioskBrowser. El código fuente está en un repositorio privado.
+Navegador kiosko Android (WebView) para el turnero. Este repositorio tiene el código y publica los APK en Releases.
+
+Compilar el APK firmado: `gradle assembleRelease` (deja `apk/KioskBrowser-v<versión>.apk`). La llave y sus contraseñas viven fuera del repo, en `~/.gradle/gradle.properties` (`KIOSK_RELEASE_*`); sin ellas el APK sale sin firmar.
 
 La app consulta la última publicación (`releases/latest`) cada vez que se abre. Si hay una versión nueva, aparece un punto en **Actualizaciones** del panel de inicio. Desde ahí se ven las novedades y se instala sin salir de la app.
 

@@ -24,7 +24,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 object UpdateManager {
 
-    private const val LATEST_URL = "https://api.github.com/repos/Sabbag-Rad/KioskBrowser-updates/releases/latest"
+    private const val LATEST_URL = "https://api.github.com/repos/Sabbag-Rad/KioskBrowser/releases/latest"
     private const val TIMEOUT_MS = 8_000
     const val STALE_MS = 6L * 60 * 60 * 1000
     private const val RETRY_MS = 2L * 60 * 1000

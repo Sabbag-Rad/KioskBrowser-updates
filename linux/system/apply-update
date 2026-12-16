@@ -1,0 +1,105 @@
+#!/bin/bash
+# Instala una actualización de KioskBrowser descargada por la app. Se ejecuta como root desde
+# kioskbrowser-update.service cuando aparece /var/lib/kioskbrowser/updates/request.
+# Antes de instalar verifica: firma Ed25519, nombre del paquete, arquitectura y que la versión sea más nueva.
+# Cualquier fallo aborta sin instalar y queda en status.json (la app lo muestra en el Centro de errores).
+set -euo pipefail
+
+UPDATES_DIR="${KB_UPDATES_DIR:-/var/lib/kioskbrowser/updates}"
+STAGING_DIR="${KB_STAGING_DIR:-/var/lib/kioskbrowser/staging}"
+PUBKEY="${KB_PUBKEY:-/opt/KioskBrowser/system/update-key.pem}"
+NO_REINICIAR="${KB_NO_RESTART:-}"   # solo para pruebas: no cerrar la app
+VERSION=""
+REGISTRADO=0
+
+json_escape() { printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | tr '\n\t\r' '   ' | cut -c1-500; }
+
+escribir_estado() { # resultado mensaje
+  local tmp="$UPDATES_DIR/status.json.tmp"
+  printf '{"result":"%s","version":"%s","time":"%s","message":"%s"}\n' \
+    "$1" "$(json_escape "$VERSION")" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(json_escape "$2")" > "$tmp"
+  chmod 0644 "$tmp"
+  mv -f "$tmp" "$UPDATES_DIR/status.json"
+  REGISTRADO=1
+}
+
+limpiar() {
+  rm -f "$UPDATES_DIR/request"
+  find "$STAGING_DIR" -mindepth 1 -delete 2>/dev/null || true
+  find "$UPDATES_DIR" -maxdepth 1 \( -name '*.deb' -o -name '*.sig' \) -delete 2>/dev/null || true
+}
+
+fallar() {
+  escribir_estado error "$1"
+  echo "apply-update: $1" >&2
+  limpiar
+  exit 1
+}
+
+# Si algo falla sin pasar por fallar(), igual se deja constancia.
+# shellcheck disable=SC2329
+al_salir() {
+  local codigo=$?
+  if [ "$codigo" -ne 0 ] && [ "$REGISTRADO" -eq 0 ]; then
+    escribir_estado error "Error inesperado (código $codigo)" || true
+    limpiar
+  fi
+}
+trap al_salir EXIT
+
+[ -f "$UPDATES_DIR/request" ] || exit 0
+[ -f "$PUBKEY" ] || fallar "No se encontró la clave pública de actualizaciones"
+
+# Lee la solicitud (líneas clave=valor) y valida los nombres con una lista estricta.
+DEB="" SIG=""
+while IFS='=' read -r clave valor; do
+  case "$clave" in
+    deb) DEB="$valor" ;;
+    sig) SIG="$valor" ;;
+    version) VERSION="$valor" ;;
+  esac
+done < <(head -c 4096 "$UPDATES_DIR/request")
+
+[[ "$DEB" =~ ^kioskbrowser_[0-9]+(\.[0-9]+)*_(amd64|arm64)\.deb$ ]] || fallar "Nombre de paquete no válido en la solicitud"
+[ "$SIG" = "$DEB.sig" ] || fallar "Nombre de firma no válido en la solicitud"
+[[ "$VERSION" =~ ^[0-9]+(\.[0-9]+)*$ ]] || fallar "Versión no válida en la solicitud"
+{ [ -f "$UPDATES_DIR/$DEB" ] && [ ! -L "$UPDATES_DIR/$DEB" ]; } || fallar "Falta el paquete descargado"
+{ [ -f "$UPDATES_DIR/$SIG" ] && [ ! -L "$UPDATES_DIR/$SIG" ]; } || fallar "Falta la firma descargada"
+
+# Mueve los archivos a una carpeta solo de root ANTES de verificar: así el usuario kiosk no puede
+# cambiarlos entre la verificación y la instalación.
+mkdir -p "$STAGING_DIR"
+chmod 0700 "$STAGING_DIR"
+find "$STAGING_DIR" -mindepth 1 -delete
+mv "$UPDATES_DIR/$DEB" "$STAGING_DIR/$DEB"
+mv "$UPDATES_DIR/$SIG" "$STAGING_DIR/$SIG"
+chown root:root "$STAGING_DIR/$DEB" "$STAGING_DIR/$SIG"
+chmod 0600 "$STAGING_DIR/$DEB" "$STAGING_DIR/$SIG"
+
+openssl pkeyutl -verify -pubin -inkey "$PUBKEY" -rawin -in "$STAGING_DIR/$DEB" -sigfile "$STAGING_DIR/$SIG" >/dev/null 2>&1 \
+  || fallar "La firma del paquete no es válida: no se instaló"
+
+PAQUETE="$(dpkg-deb -f "$STAGING_DIR/$DEB" Package 2>/dev/null || true)"
+[ "$PAQUETE" = "kioskbrowser" ] || fallar "El paquete no es kioskbrowser: no se instaló"
+
+ARQ_PAQUETE="$(dpkg-deb -f "$STAGING_DIR/$DEB" Architecture 2>/dev/null || true)"
+[ "$ARQ_PAQUETE" = "$(dpkg --print-architecture)" ] || fallar "La arquitectura del paquete ($ARQ_PAQUETE) no coincide con la del equipo"
+
+VER_PAQUETE="$(dpkg-deb -f "$STAGING_DIR/$DEB" Version 2>/dev/null || true)"
+[ -n "$VER_PAQUETE" ] || fallar "El paquete no tiene versión"
+VERSION="$VER_PAQUETE"
+INSTALADA="$(dpkg-query -W -f='${Version}' kioskbrowser 2>/dev/null || true)"
+if [ -n "$INSTALADA" ] && ! dpkg --compare-versions "$VER_PAQUETE" gt "$INSTALADA"; then
+  fallar "La versión $VER_PAQUETE no es más nueva que la instalada ($INSTALADA)"
+fi
+
+if ! APT_OUT="$(DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends -o APT::Sandbox::User=root "$STAGING_DIR/$DEB" 2>&1)"; then
+  fallar "apt-get no pudo instalar el paquete: $(printf '%s' "$APT_OUT" | tail -n 2)"
+fi
+
+escribir_estado ok "Instalada la versión $VER_PAQUETE"
+limpiar
+
+# Cierra la app para que arranque la versión nueva: la sesión la relanza sola a los 2 s.
+[ -n "$NO_REINICIAR" ] || pkill -x kioskbrowser || true
+exit 0

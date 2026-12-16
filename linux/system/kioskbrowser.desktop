@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=KioskBrowser
+Comment=Navegador kiosko a pantalla completa (sesión dedicada)
+Exec=/opt/KioskBrowser/system/session.sh
+TryExec=/opt/KioskBrowser/system/session.sh
+Type=Application
+DesktopNames=KioskBrowser

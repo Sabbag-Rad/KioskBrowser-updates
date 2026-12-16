@@ -10,3 +10,5 @@ Cada publicación debe:
 - Usar una etiqueta `vX.Y` igual a `versionName` del APK.
 - Adjuntar un único archivo `.apk` firmado con la llave de publicación.
 - Describir en las notas lo nuevo de la versión (la app las muestra tal cual).
+
+**Versión para Ubuntu:** la guía está en [linux/README.md](linux/README.md). Las publicaciones de Android usan la etiqueta `vX.Y`; las de Ubuntu, `linux-vX.Y.Z` (cada una con sus `.deb` y firmas).

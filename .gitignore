@@ -17,3 +17,8 @@ keystore.properties
 *.iml
 .claude/
 graphify-out/
+
+# Versión Ubuntu (linux/)
+linux/node_modules/
+linux/dist/
+!linux/build/

@@ -1,0 +1,9 @@
+[Unit]
+Description=Vigila las solicitudes de actualización de KioskBrowser
+
+[Path]
+PathExists=/var/lib/kioskbrowser/updates/request
+Unit=kioskbrowser-update.service
+
+[Install]
+WantedBy=multi-user.target

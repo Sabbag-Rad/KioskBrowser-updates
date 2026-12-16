@@ -1,0 +1,70 @@
+{
+  "name": "kioskbrowser",
+  "productName": "KioskBrowser",
+  "version": "1.0.1",
+  "description": "Navegador kiosko para el turnero (versión Ubuntu)",
+  "main": "main/main.js",
+  "homepage": "https://github.com/Sabbag-Rad/KioskBrowser",
+  "author": "Sabbag Radiologos <noreply@sabbag-rad.invalid>",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron . --no-sandbox",
+    "test": "node --test",
+    "dist": "electron-builder --linux deb --x64 --arm64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.sabbagrad.kioskbrowser",
+    "productName": "KioskBrowser",
+    "asar": true,
+    "directories": { "output": "dist" },
+    "files": [
+      "main/**",
+      "preload/**",
+      "panel/**",
+      "package.json"
+    ],
+    "extraResources": [
+      { "from": "../app/src/main/assets/kiosk_monitor.js", "to": "kiosk_monitor.js" }
+    ],
+    "electronFuses": {
+      "runAsNode": false,
+      "enableCookieEncryption": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true
+    },
+    "linux": {
+      "target": [{ "target": "deb", "arch": ["x64", "arm64"] }],
+      "executableName": "kioskbrowser",
+      "category": "Utility",
+      "maintainer": "Sabbag Radiologos",
+      "synopsis": "Navegador kiosko para el turnero",
+      "extraFiles": [
+        { "from": "system", "to": "system" }
+      ]
+    },
+    "deb": {
+      "depends": [
+        "libgtk-3-0 | libgtk-3-0t64",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0 | libatspi2.0-0t64",
+        "libuuid1",
+        "libsecret-1-0",
+        "openssl",
+        "x11-xserver-utils"
+      ],
+      "afterInstall": "build/afterInstall.sh",
+      "afterRemove": "build/afterRemove.sh"
+    }
+  }
+}

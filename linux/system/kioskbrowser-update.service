@@ -1,0 +1,16 @@
+[Unit]
+Description=Verifica e instala una actualización firmada de KioskBrowser
+After=network.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/KioskBrowser/system/apply-update
+TimeoutStartSec=900
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+LockPersonality=true
+RestrictRealtime=true
+SystemCallArchitectures=native

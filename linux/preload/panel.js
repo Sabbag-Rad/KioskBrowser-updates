@@ -14,7 +14,7 @@ const INVOKE = new Set([
   'errors:list', 'errors:delete', 'errors:preview', 'errors:export',
   'monitor:get', 'connectivity:check',
   'updates:get', 'updates:check', 'updates:install',
-  'session:logout', 'clipboard:write', 'overlay:action',
+  'session:logout', 'clipboard:write', 'overlay:action', 'setup:save', 'remote:status',
 ]);
 const ON = new Set(['overlay:state', 'updates:progress']);
 

@@ -50,6 +50,16 @@ El panel se abre encima del turnero; al cerrarlo, la página sigue cargada y no 
 
 El tamaño del turnero se ajusta en Configuración → Zoom de la página (100 % por defecto; por ejemplo 150 % para verlo más grande). Se aplica al guardar.
 
+### Primer arranque: ID de kiosko
+
+El **ID de kiosko es obligatorio**. Si está vacío, la app no carga el turnero y muestra la pantalla de configuración inicial (ID de kiosko y sede, sin PIN) con un **teclado en pantalla**, por si el equipo no tiene teclado. Al guardar, se carga el turnero. Después el ID se cambia en Configuración (no puede quedar vacío).
+
+### Administración remota
+
+Un panel de administración en otro dispositivo (Supabase) muestra el estado de cada turnero y puede abrir el menú, volver al turnero, recargar, reiniciar, habilitar/deshabilitar y pedir un reporte de fallas. Contrato: [`../supabase/CONTRATO.md`](../supabase/CONTRATO.md). Panel: [`../admin/README.md`](../admin/README.md). Se activa con la URL y la clave pública en `main/remote-config.json` (vacía = desactivada). Un equipo deshabilitado muestra «Fuera de servicio» sobre el turnero. El inicio del panel local tiene la fila **Administración remota** con el estado de la conexión.
+
+Para probar sin empaquetar contra un Supabase local: `KB_SUPABASE_URL=http://127.0.0.1:54321 KB_SUPABASE_ANON_KEY=<anon> npm start` (las variables se ignoran en la app empaquetada).
+
 ### Salir al administrador
 
 En el panel, pulsa **Cerrar sesión del kiosko** y escribe el PIN. Se termina la sesión gráfica y aparece la pantalla de inicio de sesión de Ubuntu, donde el administrador entra con su propio usuario. (Con el modo mantenimiento activo no se pide el PIN: desactívalo al terminar.)

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- CSP: si cambias supabaseUrl en config.js, cambia también connect-src (https y wss del proyecto). -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://uepydhzndrtbsrogiwuj.supabase.co wss://uepydhzndrtbsrogiwuj.supabase.co http://127.0.0.1:54321 ws://127.0.0.1:54321; img-src 'self' data:; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#1d4ed8">
+  <title>Panel de turneros</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Inicio de sesión -->
+  <main id="vista-login" class="login" hidden>
+    <form id="form-login" class="tarjeta">
+      <h1>Panel de turneros</h1>
+      <label for="email">Correo</label>
+      <input id="email" type="email" autocomplete="username" required>
+      <label for="clave">Contraseña</label>
+      <input id="clave" type="password" autocomplete="current-password" required>
+      <p id="login-error" class="error" role="alert" hidden></p>
+      <button type="submit" class="btn primario">Entrar</button>
+    </form>
+  </main>
+
+  <!-- Panel -->
+  <div id="vista-panel" hidden>
+    <header class="barra">
+      <h1>Turneros</h1>
+      <span id="estado-conexion" class="chip" role="status">Conectando…</span>
+      <button id="btn-salir" class="btn" type="button">Cerrar sesión</button>
+    </header>
+
+    <div class="filtros">
+      <label class="sr-only" for="buscar">Buscar por ID de kiosko</label>
+      <input id="buscar" type="search" placeholder="Buscar por ID de kiosko">
+      <label class="sr-only" for="filtro-sede">Filtrar por sede</label>
+      <select id="filtro-sede"><option value="">Todas las sedes</option></select>
+    </div>
+
+    <main>
+      <section id="sec-pendientes" hidden>
+        <h2>Nuevos dispositivos <span id="n-pendientes" class="chip aviso"></span></h2>
+        <div id="lista-pendientes" class="rejilla"></div>
+      </section>
+
+      <section>
+        <h2>Turneros <span id="n-aprobados" class="chip"></span></h2>
+        <div id="lista-aprobados" class="rejilla"></div>
+        <p id="vacio-aprobados" class="vacio" hidden>No hay turneros aprobados que coincidan.</p>
+      </section>
+
+      <details id="sec-revocados" hidden>
+        <summary>Revocados <span id="n-revocados" class="chip"></span></summary>
+        <div id="lista-revocados" class="rejilla"></div>
+      </details>
+    </main>
+  </div>
+
+  <!-- Diálogos -->
+  <dialog id="dlg-confirmar" aria-labelledby="confirmar-titulo">
+    <form method="dialog">
+      <h2 id="confirmar-titulo"></h2>
+      <p id="confirmar-texto"></p>
+      <div class="acciones">
+        <button class="btn" value="no" type="submit">Cancelar</button>
+        <button id="confirmar-ok" class="btn primario" value="si" type="submit">Confirmar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-reporte" aria-labelledby="reporte-titulo">
+    <h2 id="reporte-titulo">Reporte</h2>
+    <pre id="reporte-texto" tabindex="0"></pre>
+    <div class="acciones">
+      <button id="reporte-copiar" class="btn" type="button">Copiar</button>
+      <button id="reporte-descargar" class="btn" type="button">Descargar .txt</button>
+      <button id="reporte-cerrar" class="btn primario" type="button">Cerrar</button>
+    </div>
+  </dialog>
+
+  <div id="aviso" class="aviso-flotante" role="status" aria-live="polite" hidden></div>
+
+  <script src="config.js"></script>
+  <script src="vendor/supabase.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -20,6 +20,7 @@ const conn = require('./connectivity');
 const D = require('./diagnostics');
 const { applyOrientation } = require('./display');
 const { Kiosk } = require('./windows');
+const { RemoteAgent, loadRemoteConfig } = require('./remote');
 
 /** Código con el que la app pide a la sesión (session.sh) terminar en vez de relanzarla. */
 const SESSION_EXIT_CODE = 42;
@@ -43,6 +44,7 @@ let config;
 let errors;
 let kiosk;
 let updates;
+let remote;
 let monitorJs = '';
 let deviceName = '';
 let installing = false;
@@ -169,6 +171,22 @@ async function diagnose() {
   return lines;
 }
 
+/** Datos del diagnóstico con los registros que cumplan `pick`. */
+async function makeReport(pick) {
+  const all = errors.load();
+  return {
+    generatedAt: Date.now(), device: await snapshot(), connectivity: conn.state(), transport: conn.transport(),
+    serverCheck: conn.getLastServerCheck(), targetUrl: config.get('targetUrl'), browserState: kiosk.state,
+    lastEngineError: all.find((e) => D.ENGINE_CATEGORIES.has(e.category)) ?? null, selected: all.filter(pick),
+  };
+}
+
+/** Texto del reporte de fallas para la administración remota: todas las secciones y los errores de las últimas 24 h. */
+async function buildReportText() {
+  const dayAgo = Date.now() - 86_400_000;
+  return D.toTxt(await makeReport((e) => e.time >= dayAgo), new Set(D.SECTION_KEYS));
+}
+
 function registerIpc() {
   // --- panel: contexto, PIN y navegación
   register('panel:context', () => ({
@@ -241,6 +259,7 @@ function registerIpc() {
       setTimeout(() => app.exit(0), 1500);
     } else if (orientationChanged) applyOrientation(v.orientation);
     kiosk.applyZoom();
+    remote?.onConfigChanged();
     kiosk.panelState.saved = true; // al volver al turnero se aplica (como RESULT_OK en Android)
     return { ok: true, pinIsDefault: config.pinIsDefault };
   });
@@ -335,13 +354,8 @@ function registerIpc() {
   register('errors:preview', async ({ ids, sections }) => {
     if (!Array.isArray(ids) || ids.length > 5000 || !ids.every((i) => isStr(i, 64))) return { error: 'Selección no válida' };
     if (!Array.isArray(sections) || !sections.every((s) => D.SECTION_KEYS.includes(s))) return { error: 'Secciones no válidas' };
-    const all = errors.load();
     const set = new Set(ids);
-    const report = {
-      generatedAt: Date.now(), device: await snapshot(), connectivity: conn.state(), transport: conn.transport(),
-      serverCheck: conn.getLastServerCheck(), targetUrl: config.get('targetUrl'), browserState: kiosk.state,
-      lastEngineError: all.find((e) => D.ENGINE_CATEGORIES.has(e.category)) ?? null, selected: all.filter((e) => set.has(e.id)),
-    };
+    const report = await makeReport((e) => set.has(e.id));
     kiosk.panelState.report = { report, sections: new Set(sections), content: '' };
     return { summary: D.summary(report, new Set(sections)), usb: D.findUsbDirs(`/media/${os.userInfo().username}`).length > 0 };
   });
@@ -419,6 +433,18 @@ function registerIpc() {
     setTimeout(() => app.exit(SESSION_EXIT_CODE), 200);
     return { ok: true };
   });
+
+  // --- administración remota: estado (solo lectura) y configuración inicial
+  register('remote:status', () => remote.status(), { protectedChannel: false });
+  register('setup:save', async (a) => {
+    if (config.get('deviceId')) return { error: 'El equipo ya está configurado' }; // solo mientras falte el ID de kiosko
+    const r = cfg.validateSetup(a);
+    if (!r.ok) return { ok: false, errors: r.errors };
+    if (!config.set(r.value)) return { ok: false, errors: { deviceId: 'No se pudo guardar la configuración en el disco' } };
+    kiosk.finishSetup();
+    remote.onConfigChanged();
+    return { ok: true };
+  }, { from: 'overlay', protectedChannel: false });
 
   // --- capa de estado del kiosko (sin PIN: la recuperación pide el PIN en el panel)
   register('overlay:action', ({ id }) => {
@@ -510,6 +536,14 @@ async function main() {
     log('STARTUP', 'CRITICAL', 'No se pudo iniciar el navegador', '', '', String(e.stack ?? e));
     kiosk.openPanel({});
   }
+
+  remote = new RemoteAgent({
+    ...(loadRemoteConfig({ packaged: app.isPackaged }) ?? {}), config, kiosk, log, dir, startedAt,
+    errorsLoad: () => errors.load(), buildReport: buildReportText, netState: () => conn.state(),
+    deviceInfo: { version: app.getVersion(), os: osName(), model: deviceName },
+    restart: () => { if (!IN_KIOSK_SESSION) app.relaunch(); app.exit(0); },
+  });
+  remote.start();
 
   updates.check(); // consulta al abrir, en segundo plano y sin UI
   updateInfo(); // registra en el centro de errores el resultado de una instalación fallida anterior

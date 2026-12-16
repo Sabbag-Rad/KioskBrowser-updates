@@ -48,7 +48,7 @@ const KIOSK_JS = `(function () {
   document.addEventListener('drop', function (e) { e.preventDefault(); }, true);
 })();`;
 
-const FULL_MODES = new Set(['loading', 'error', 'recovery', 'prompt']);
+const FULL_MODES = new Set(['loading', 'error', 'recovery', 'prompt', 'setup', 'disabled']);
 
 /** Opciones de seguridad comunes a TODAS las ventanas y vistas. */
 function secureWebPreferences(preload, extra = {}) {
@@ -93,6 +93,9 @@ class Kiosk {
     this.bannerTimer = null;
     this.requestHeaders = new Map();
     this.monitor = new conn.ConnectivityMonitor((s) => this.onConnectivity(s));
+    this.setupActive = false; // primer arranque sin ID de kiosko: pantalla de configuración inicial
+    this.disabled = this.config.get('remoteEnabled') === false; // «Fuera de servicio» (lo decide la administración remota)
+    this.suppressed = null; // último estado que no pudo mostrarse porque había un modo bloqueante
   }
 
   get pageWc() { return this.pageView && !this.pageView.webContents.isDestroyed() ? this.pageView.webContents : null; }
@@ -118,7 +121,14 @@ class Kiosk {
     screen.on('display-metrics-changed', () => this.refit());
     this.win.once('ready-to-show', () => { this.win.show(); this.win.focus(); });
     this.attachSession(this.pageWc.session);
-    this.loadTarget();
+    if (!this.config.get('deviceId')) {
+      this.state = BrowserState.NOT_STARTED; // sin ID de kiosko no se carga el turnero
+      this.setupActive = true;
+      this.refreshLock();
+    } else if (this.disabled) {
+      this.refreshLock();
+      this.loadTarget(); // carga detrás de «Fuera de servicio»
+    } else this.loadTarget();
     this.monitor.start();
   }
 
@@ -163,7 +173,11 @@ class Kiosk {
       this.state = BrowserState.LOADING;
       if (this.config.get('showProgress') && this.ov.mode === 'none') this.setOverlay({ mode: 'progress' });
     });
-    wc.on('did-stop-loading', () => { if (this.ov.mode === 'progress') this.setOverlay({ mode: 'none' }); });
+    wc.on('did-stop-loading', () => {
+      if (this.ov.mode === 'progress') this.setOverlay({ mode: 'none' });
+      // did-start-loading también salta con iframes y subrecursos; did-finish-load solo con el marco principal.
+      if (!this.pageError && this.state === BrowserState.LOADING) this.state = BrowserState.OK;
+    });
     wc.on('did-finish-load', () => {
       wc.executeJavaScript(KIOSK_JS).catch(() => {});
       this.applyZoom();
@@ -395,7 +409,39 @@ class Kiosk {
     if (this.overlayReady && this.overlayWc && !this.overlayWc.isDestroyed()) this.overlayWc.send('overlay:state', this.ov);
   }
 
+  /** Modo que bloquea la capa de estado: nada (loading, banner, progress, error…) lo pisa; solo el panel queda encima. */
+  lockMode() { return this.setupActive ? 'setup' : this.disabled ? 'disabled' : null; }
+
+  isSetup() { return this.setupActive; }
+
+  /** Muestra el modo bloqueante, o (si ya no hay ninguno) restaura lo que se había querido mostrar mientras tanto. */
+  refreshLock() {
+    const lock = this.lockMode();
+    if (lock === 'setup') return this.setOverlay({ mode: 'setup' });
+    if (lock === 'disabled') return this.setOverlay({ mode: 'disabled', kioskId: this.config.get('deviceId') });
+    const s = this.suppressed;
+    this.suppressed = null;
+    return this.setOverlay(s && s.mode !== 'banner' && s.mode !== 'progress' ? s : { mode: 'none' });
+  }
+
+  /** «Fuera de servicio» sí/no. El turnero sigue cargado detrás y no se recarga. */
+  setDisabled(on) {
+    if (this.disabled === on) return;
+    this.disabled = on;
+    this.refreshLock();
+  }
+
+  /** Termina la configuración inicial (ya hay ID de kiosko) y carga el turnero. */
+  finishSetup() {
+    if (!this.setupActive) return;
+    this.setupActive = false;
+    this.refreshLock();
+    this.loadTarget();
+  }
+
   setOverlay(state) {
+    const lock = this.lockMode();
+    if (lock && state.mode !== lock) { this.suppressed = state; return; }
     clearTimeout(this.bannerTimer);
     this.ov = state;
     if (state.mode === 'none') {
@@ -539,6 +585,7 @@ class Kiosk {
   }
 
   onSettingsApplied() {
+    if (this.setupActive && this.config.get('deviceId')) { this.finishSetup(); return; } // el ID se puso desde el panel
     if (this.rendererGone) this.recoverNavigation(); // el administrador decidió recuperar la navegación
     else if (this.pageError) this.loadTarget(); // la página no había cargado: no hay nada que interrumpir
     else if (this.config.buildTargetUrl() !== this.loadedTarget) this.askApplyNewUrl();

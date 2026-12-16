@@ -224,3 +224,16 @@ body.overlay.full { background: linear-gradient(160deg, var(--bg-start), var(--b
 .progress { height: 4px; overflow: hidden; background: transparent; }
 .progress i { display: block; width: 35%; height: 100%; background: var(--primary); animation: slide 1.1s infinite ease-in-out; }
 body.overlay.prompt { background: rgba(2, 6, 23, .55); display: grid; place-items: center; height: 100vh; }
+
+/* ---- configuración inicial con teclado en pantalla ---- */
+.ov-center.setup { gap: 10px; }
+.setup-input { width: min(520px, 90vw); padding: 12px 16px; font-size: 1.2rem; border-radius: 12px; border: 2px solid var(--outline, #888); background: var(--surface, #fff); color: var(--on-bg, #000); }
+.setup-input:focus { border-color: var(--primary, #3b6cff); outline: none; }
+.setup-msg { min-height: 1.4em; color: var(--error, #c62828); font-size: .95rem; max-width: 640px; }
+.kbd { display: flex; flex-direction: column; gap: 6px; }
+.kbd-row { display: flex; gap: 6px; justify-content: center; }
+.kbd-key { min-width: 52px; height: 52px; padding: 0 12px; font-size: 1.15rem; font-weight: 600; border-radius: 10px; border: 1px solid var(--outline, #888); background: var(--surface-variant, #e6e6ef); color: var(--on-bg, #000); cursor: pointer; }
+.kbd-key.wide { padding: 0 18px; }
+.kbd-key:active { filter: brightness(.85); }
+
+.remote-row { margin: 0 4px; color: var(--on-surface-variant); font-size: .95rem; }

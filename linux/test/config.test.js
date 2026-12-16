@@ -119,20 +119,20 @@ test('validateSettings rechaza URL, PIN, teclas, orientacion y tema invalidos', 
 test('ConfigStore: valores por defecto, persistencia 0600 y archivo dañado', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kb-cfg-'));
   const s = new c.ConfigStore(dir);
-  assert.equal(s.get('targetUrl'), 'https://example.com');
+  assert.equal(s.get('targetUrl'), c.DEFAULT_URL);
   assert.equal(s.get('settingsKey'), 'F2');
   assert.equal(s.get('exitKey'), 'F12');
   assert.ok(s.pinIsDefault);
   s.set({ sede: '3', deviceId: 'K1', customParams: 'caja=2' });
   assert.ok(process.platform === 'win32' || (fs.statSync(path.join(dir, 'config.json')).mode & 0o777) === 0o600); // NTFS no tiene modos POSIX
   const again = new c.ConfigStore(dir);
-  assert.equal(again.buildTargetUrl(), 'https://example.com/?sede=3&kiosk_id=K1&caja=2');
+  assert.equal(again.buildTargetUrl(), c.DEFAULT_URL + '?sede=3&kiosk_id=K1&caja=2');
   fs.writeFileSync(path.join(dir, 'config.json'), '{ roto');
   assert.equal(new c.ConfigStore(dir).get('sede'), '');
   fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ exitKey: 'F2', settingsKey: 'F2', targetUrl: 'ftp://x' }));
   const fixed = new c.ConfigStore(dir);
   assert.equal(fixed.get('exitKey'), 'F12');
-  assert.equal(fixed.get('targetUrl'), 'https://example.com');
+  assert.equal(fixed.get('targetUrl'), c.DEFAULT_URL);
 });
 
 test('zoom: por defecto 100, load valida y validateSettings convierte el texto', () => {
@@ -155,4 +155,29 @@ test('isBlockedShortcut bloquea atajos del navegador y respeta la tecla de salid
   assert.equal(c.isBlockedShortcut({ key: 'Enter' }, 'F12'), false);
   assert.ok(c.isBlockedShortcut({ key: 'F12' }, 'F10'));
   assert.equal(c.isBlockedShortcut({ key: 'F12' }, 'F12'), false);
+});
+
+test('el ID de kiosko es obligatorio y con formato válido', () => {
+  const msg = 'El ID de kiosko es obligatorio (letras, números, punto, guion o guion bajo; máx. 40)';
+  for (const bad of ['', '   ', 'a b', 'ñ1', 'x/y', 'a'.repeat(41), undefined]) {
+    assert.equal(c.validateSettings({ ...valid, deviceId: bad }).errors.deviceId, msg, JSON.stringify(bad));
+  }
+  assert.equal(c.validateSettings({ ...valid, deviceId: ' Caja_1.a-b ' }).value.deviceId, 'Caja_1.a-b');
+  assert.ok(c.validateSettings({ ...valid, deviceId: 'a'.repeat(40) }).ok);
+});
+
+test('validateSetup: ID obligatorio, sede opcional (máx. 80)', () => {
+  assert.ok(c.validateSetup({ deviceId: 'K1', sede: '' }).ok);
+  assert.deepEqual(c.validateSetup({ deviceId: ' K1 ', sede: ' Norte ' }).value, { deviceId: 'K1', sede: 'Norte' });
+  assert.ok(c.validateSetup({ deviceId: '', sede: 'x' }).errors.deviceId);
+  assert.ok(c.validateSetup({ deviceId: 'K1', sede: 'x'.repeat(81) }).errors.sede);
+  assert.equal(c.validateSetup(null).ok, false);
+});
+
+test('remoteEnabled: por defecto true y se conserva en disco', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kb-cfg-'));
+  const s = new c.ConfigStore(dir);
+  assert.equal(s.get('remoteEnabled'), true);
+  s.set({ remoteEnabled: false });
+  assert.equal(new c.ConfigStore(dir).get('remoteEnabled'), false);
 });

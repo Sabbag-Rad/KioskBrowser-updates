@@ -296,8 +296,16 @@
             h('div', { class: 'd' }, 'Vuelve al turnero a pantalla completa (sigue cargado, no se recarga)'),
             h('div', { class: 'm' }, d.host + ' · Sede: ' + (d.sede || 'sin definir') + ' · ID: ' + (d.deviceId || 'sin definir'))),
           icon('chevron_right')),
+        h('div', { class: 'section-label' }, 'Administración remota'),
+        h('div', { class: 'remote-row m', id: 'remoteRow' }, 'Consultando…'),
         h('div', { class: 'section-label' }, 'Herramientas'),
         h('div', { class: 'grid' }, cards));
+      var REMOTE = { no_configurada: 'No configurada', conectando: 'Conectando…', pendiente: 'Pendiente de aprobación', conectada: 'Conectada', revocada: 'Revocada', sin_conexion: 'Sin conexión' };
+      api.invoke('remote:status').then(function (r) {
+        var el = document.getElementById('remoteRow');
+        if (!el || !r || r.error) return;
+        el.textContent = (REMOTE[r.state] || r.state) + (r.lastError && r.state !== 'conectada' ? ' · ' + r.lastError : '');
+      }).catch(function () {});
       var first = body.querySelector('.hero-card');
       if (first) first.focus();
 
@@ -480,7 +488,7 @@
           h('div', { class: 'cols' },
             field('targetUrl', 'URL de destino', text('targetUrl', 'targetUrl'), 'Debe empezar por http:// o https://'),
             field('sede', 'Sede', text('sede', 'sede')),
-            field('deviceId', 'ID del equipo', text('deviceId', 'deviceId'))),
+            field('deviceId', 'ID de kiosko (obligatorio)', text('deviceId', 'deviceId'), 'Letras, números, punto, guion o guion bajo (máx. 40)')),
           field('customParams', 'Parámetros adicionales', text('customParams', 'customParams', { area: true }), 'clave=valor, uno por línea o separados por &'),
           h('div', { class: 'lbl' }, 'URL resultante'), previewEl),
         card(header('shield', 'Seguridad', 'PIN de acceso y teclas físicas'),
@@ -503,13 +511,14 @@
 
       function save(cancel) {
         api.invoke('settings:save', f).then(function (r) {
-          ['targetUrl', 'pin', 'keys'].forEach(function (k) { setErr(k, ''); });
+          ['targetUrl', 'deviceId', 'pin', 'keys'].forEach(function (k) { setErr(k, ''); });
           if (!r.ok) {
             errs = r.errors || {};
             if (errs.targetUrl) { setErr('targetUrl', errs.targetUrl); document.getElementById('targetUrl').focus(); }
+            if (errs.deviceId) { setErr('deviceId', errs.deviceId); if (!errs.targetUrl) document.getElementById('deviceId').focus(); }
             if (errs.pin) { setErr('pin', errs.pin); setErr('pinConfirm', ''); }
             if (errs.keys) setErr('keys', errs.keys);
-            toast(errs.general || errs.targetUrl || errs.pin || errs.keys || 'Revisa los datos');
+            toast(errs.general || errs.targetUrl || errs.deviceId || errs.pin || errs.keys || 'Revisa los datos');
             return;
           }
           saved = true;

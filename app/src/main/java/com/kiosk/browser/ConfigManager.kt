@@ -74,7 +74,7 @@ class ConfigManager(context: Context) {
     }
 
     companion object {
-        const val DEFAULT_URL = "https://example.com"
+        const val DEFAULT_URL = "https://checkin.sabbagradiologos.com/frontdesk/check-in/welcome"
         const val DEFAULT_PIN = "1234"
         private const val KEY_QA = "qa_mode"
         private const val KEY_PROGRESS = "show_progress"

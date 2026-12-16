@@ -166,7 +166,9 @@ Esta opción desactiva Wayland en todo el equipo, también para el administrador
 
 ## 6. Primera configuración en el kiosko
 
-Al primer arranque, la app abre una página de ejemplo porque todavía no tiene la URL del turnero.
+Al primer arranque la app **no carga el turnero**: muestra la pantalla **Configuración inicial**, que pide el **ID de kiosko** (obligatorio: letras, números, punto, guion o guion bajo, máximo 40) y, si quieres, la **Sede**. No pide PIN porque todavía no hay nada que proteger. La pantalla trae un **teclado en pantalla** (no hace falta conectar un teclado; también funciona uno físico). Al pulsar **Guardar** se valida, se guarda y se carga el turnero. Este ID es el que identifica el equipo en la administración remota (sección 7.1), y no puede quedar vacío después.
+
+Después, la app abre una página de ejemplo porque todavía no tiene la URL del turnero.
 
 1. Pulsa **F2** y escribe el PIN `1234`.
 2. Entra en **Configuración** y completa:
@@ -175,7 +177,7 @@ Al primer arranque, la app abre una página de ejemplo porque todavía no tiene 
    | --- | --- |
    | URL | `https://turnero.sabbagradiologos.com/frontdesk/check-in/welcome` |
    | Sede | El nombre o código de la sede. |
-   | ID del equipo | Un identificador único del equipo. |
+   | ID de kiosko (obligatorio) | Ya lo escribiste en la pantalla inicial; aquí se puede cambiar (único por equipo). |
    | Parámetros extra | Solo si el turnero los pide. |
    | Orientación | Por defecto «Mantener la del sistema» (no gira nada). La sesión del kiosko no tiene escritorio, así que **no aplica el giro que se configuró en Ajustes de Ubuntu con el administrador**: si en el kiosko la pantalla sale en su posición original, elige aquí «Girada 90° a la izquierda/derecha» o «180°» hasta que quede bien. Se recuerda y se aplica en cada arranque. |
    | Zoom | 100 % por defecto; 150 % para verlo más grande. |
@@ -202,6 +204,19 @@ La configuración se guarda en `/home/kiosk/.config/KioskBrowser/config.json` co
 | Trabajar como administrador | Panel → **Cerrar sesión del kiosko** y el PIN. Aparece la pantalla de inicio de Ubuntu; entra con el administrador. Al reiniciar, el equipo vuelve al kiosko. |
 
 El **modo mantenimiento** deja usar el panel sin PIN. Desactívalo siempre al terminar.
+
+---
+
+### 7.1 Administración remota (opcional)
+
+Desde otro dispositivo se puede ver el estado de cada turnero (en línea, habilitado, si está en el turnero o en el menú) y mandarle órdenes: abrir el menú (como F12), volver al turnero, recargar, reiniciar, habilitar o deshabilitar y pedir un reporte de fallas. Así no hace falta conectar un teclado al equipo. Usa Supabase: el contrato está en [`../supabase/CONTRATO.md`](../supabase/CONTRATO.md) y el panel de administración en [`../admin/README.md`](../admin/README.md).
+
+- Se configura en el paquete (`main/remote-config.json`, con la URL del proyecto y la clave pública anon). Si está vacía, esta función no hace nada y el turnero funciona igual.
+- Un equipo nuevo aparece en el panel como **pendiente**: hasta que un administrador lo apruebe solo informa su estado y no recibe órdenes.
+- **Deshabilitar** muestra encima del turnero la pantalla «Fuera de servicio» (el turnero sigue cargado detrás y no se recarga). Se mantiene aunque no haya red y F2/F12 siguen funcionando.
+- Las órdenes no piden PIN (ya vienen autenticadas por el administrador), pero el menú que abre «abrir menú» sigue pidiendo el PIN para cada herramienta.
+- En el inicio del panel local, la fila **Administración remota** muestra el estado: no configurada, conectando, pendiente de aprobación, conectada, revocada o sin conexión (más el último error). Los fallos se anotan en el Centro de errores (categoría «Administración remota»).
+- Si el aviso dice que el ID ya está registrado por otro equipo, elimina ese equipo desde el panel de administración o usa otro ID.
 
 ---
 

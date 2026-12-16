@@ -13,7 +13,7 @@ const CATEGORY = {
   NETWORK: 'Conexión', DNS: 'DNS', TIMEOUT: 'Tiempo de espera', HTTP: 'HTTP', SSL: 'SSL',
   LOAD: 'Carga de página', RESOURCE: 'Recursos', JAVASCRIPT: 'JavaScript', RENDERER: 'Renderizador',
   BRIDGE: 'Puente de la página', CRASH: 'Excepción no controlada', STARTUP: 'Inicio del navegador',
-  CONFIG: 'Configuración', STORAGE: 'Almacenamiento', MEMORY: 'Memoria', UPDATE: 'Actualizaciones',
+  CONFIG: 'Configuración', REMOTE: 'Administración remota', STORAGE: 'Almacenamiento', MEMORY: 'Memoria', UPDATE: 'Actualizaciones',
 };
 
 const MAX_RECORDS_OPTIONS = [200, 500, 1000, 2000];

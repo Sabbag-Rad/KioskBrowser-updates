@@ -7,7 +7,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const DEFAULT_URL = 'https://example.com';
+const DEFAULT_URL = 'https://checkin.sabbagradiologos.com/frontdesk/check-in/welcome';
 const DEFAULT_PIN = '1234';
 const DEFAULT_SETTINGS_KEY = 'F2';
 const DEFAULT_EXIT_KEY = 'F12';
@@ -30,8 +30,25 @@ const DEFAULTS = Object.freeze({
   zoom: 100, // % de zoom de la página del turnero
   logMaxRecords: 1000,
   logRetentionDays: 30,
+  remoteEnabled: true, // último estado «habilitado» recibido de la administración remota (se aplica aunque no haya red)
   updateStatusSeen: '', // hora del último status.json de actualización ya registrado en el centro de errores
 });
+
+/** ID de kiosko: obligatorio, igual que el formato que valida Supabase (supabase/CONTRATO.md). */
+const DEVICE_ID_RE = /^[A-Za-z0-9._-]{1,40}$/;
+const DEVICE_ID_MSG = 'El ID de kiosko es obligatorio (letras, números, punto, guion o guion bajo; máx. 40)';
+
+/** Pantalla de configuración inicial: ID de kiosko (obligatorio) y sede (opcional). */
+function validateSetup(input) {
+  const i = input && typeof input === 'object' ? input : {};
+  const deviceId = typeof i.deviceId === 'string' ? i.deviceId.trim() : '';
+  const sede = typeof i.sede === 'string' ? i.sede.trim() : '';
+  const errors = {};
+  if (!DEVICE_ID_RE.test(deviceId)) errors.deviceId = DEVICE_ID_MSG;
+  if (sede.length > 80) errors.sede = 'La sede admite 80 caracteres como máximo';
+  const ok = Object.keys(errors).length === 0;
+  return { ok, errors, value: ok ? { deviceId, sede } : null };
+}
 
 // ---------------------------------------------------------------- URL y parámetros
 
@@ -252,6 +269,8 @@ function validateSettings(input) {
   }
   if (!ORIENTATIONS.includes(i.orientation)) errors.orientation = 'Orientación no válida';
   if (!THEMES.includes(i.theme)) errors.theme = 'Tema no válido';
+  const deviceId = str(i.deviceId, 200).trim();
+  if (!DEVICE_ID_RE.test(deviceId)) errors.deviceId = DEVICE_ID_MSG;
   const zoom = Number(i.zoom); // el select envía texto
   if (!ZOOMS.includes(zoom)) errors.zoom = 'Zoom no válido';
   const ok = Object.keys(errors).length === 0;
@@ -262,7 +281,7 @@ function validateSettings(input) {
       ? {
           targetUrl: url,
           sede: str(i.sede, 200).trim(),
-          deviceId: str(i.deviceId, 200).trim(),
+          deviceId,
           customParams: str(i.customParams, 4000).trim(),
           pin,
           settingsKey: i.settingsKey,
@@ -302,7 +321,7 @@ class ConfigStore {
     const d = { ...DEFAULTS };
     if (typeof raw.targetUrl === 'string' && normalizeUrl(raw.targetUrl)) d.targetUrl = raw.targetUrl;
     for (const k of ['sede', 'deviceId', 'customParams']) if (typeof raw[k] === 'string') d[k] = raw[k];
-    for (const k of ['qaMode', 'showProgress']) if (typeof raw[k] === 'boolean') d[k] = raw[k];
+    for (const k of ['qaMode', 'showProgress', 'remoteEnabled']) if (typeof raw[k] === 'boolean') d[k] = raw[k];
     if (raw.pinRecord && typeof raw.pinRecord.salt === 'string' && typeof raw.pinRecord.hash === 'string') d.pinRecord = raw.pinRecord;
     if (isValidAccelerator(raw.exitKey)) d.exitKey = raw.exitKey;
     if (isValidAccelerator(raw.settingsKey)) d.settingsKey = raw.settingsKey;
@@ -347,7 +366,7 @@ class ConfigStore {
 
 module.exports = {
   DEFAULT_URL, DEFAULT_PIN, DEFAULTS, ORIENTATIONS, THEMES, ZOOMS,
-  normalizeUrl, parseParams, buildParams, buildUrl, effectiveParams, isAllowedNavigation,
+  DEVICE_ID_RE, validateSetup, normalizeUrl, parseParams, buildParams, buildUrl, effectiveParams, isAllowedNavigation,
   isValidAccelerator, eventToAccelerator, matchAccelerator, isBlockedShortcut,
   orientationFromAndroid, xrandrRotation,
   hashPin, verifyPin, PinGuard, validateSettings, writeFileAtomic, ConfigStore,

@@ -1,5 +1,8 @@
-Novedades de la versión 1.0.2 para Ubuntu:
+Novedades de la versión 1.0.3 para Ubuntu:
 
-- Corrige la pantalla girada: ahora la app gira la pantalla antes de abrir la ventana, así el turnero ocupa toda la pantalla en cualquier orientación.
-- Al cambiar la orientación desde Configuración en el kiosko, la app se reinicia sola (unos 3 s) para aplicarla bien.
-- Mensaje claro cuando el usuario no tiene permiso para instalar actualizaciones.
+- Administración remota: el turnero aparece en el panel de turneros (celular o PC) con su estado en vivo: en línea, habilitado, si está en el turnero o en el menú. Desde allí se puede abrir el menú, volver al turnero, recargar, reiniciar la app, habilitar o deshabilitar y pedir el reporte de fallas.
+- Cada equipo nuevo aparece en el panel como pendiente hasta que un administrador lo aprueba.
+- El ID de kiosko ahora es obligatorio. Si el equipo no tiene uno, al actualizarse muestra una pantalla para escribirlo con el teclado en pantalla (también la sede).
+- Pantalla "Fuera de servicio" cuando el turnero se deshabilita desde el panel.
+- La página del turnero por defecto es la del check-in de Sabbag Radiólogos.
+- El estado "turnero operativo" se informa bien en páginas que cargan recursos internos, y ya no se reportan como error los avisos ERR_CACHE_MISS de Chromium.

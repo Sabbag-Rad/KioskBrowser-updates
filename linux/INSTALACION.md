@@ -1,8 +1,26 @@
 # KioskBrowser para Ubuntu: instalación, configuración y actualizaciones
 
-Esta guía sirve para dejar un equipo con Ubuntu funcionando como kiosko del turnero. Al terminarla, el equipo enciende, entra solo y muestra el turnero a pantalla completa. Si la app se cierra, vuelve a abrirse sola, y se actualiza sola desde GitHub.
+Esta guía sirve para dejar un equipo con Ubuntu funcionando como kiosko del turnero. Al terminarla:
+
+- el equipo enciende, entra solo y muestra el turnero a pantalla completa;
+- no aparecen el teclado en pantalla de Ubuntu ni los gestos táctiles, y no hay forma de salir sin el PIN;
+- si la app se cierra, vuelve a abrirse sola;
+- se actualiza sola desde GitHub;
+- aparece en el panel de administración remota.
 
 Tiempo estimado: 20–30 minutos por equipo.
+
+> **Lo más importante:** el turnero tiene que correr en la **sesión del kiosko**, la que crea `sudo kioskbrowser-setup` (sección 5). Si abres la app desde el escritorio normal de Ubuntu (el del administrador), siguen activos el teclado en pantalla, los gestos de GNOME y la barra superior, y las actualizaciones fallan por permisos. Ese modo solo sirve para la prueba rápida de la sección 4.
+
+### Resumen para un turnero nuevo
+
+1. Prepara Ubuntu (sección 2).
+2. Instala el `.deb` (sección 3).
+3. Ejecuta `sudo kioskbrowser-setup` y reinicia (sección 5).
+4. En la pantalla del kiosko, escribe el **ID de kiosko** y la **sede** (sección 6).
+5. Con F2 y el PIN, ajusta la orientación y el zoom, y cambia el PIN (sección 6).
+6. Aprueba el equipo en el panel de administración (sección 7.1).
+7. Repasa la lista de comprobación (sección 11).
 
 ---
 
@@ -15,7 +33,8 @@ Tiempo estimado: 20–30 minutos por equipo.
 | Paquete | `kioskbrowser_<versión>_amd64.deb` (PC Intel/AMD) o `kioskbrowser_<versión>_arm64.deb` (equipos ARM). |
 | Memoria USB | Para llevar el `.deb`, si el equipo no lo descarga directamente. |
 | Red | Internet para el turnero y para las actualizaciones. |
-| Datos del turnero | La URL, el nombre de la sede y el ID del equipo. |
+| Datos del turnero | El **ID de kiosko** (único por equipo, por ejemplo `sede3-entrada-01`) y la **sede** (por ejemplo `3`). La URL ya viene puesta por defecto. |
+| Pantalla táctil | Conectada y funcionando antes de empezar. No hace falta teclado físico: la configuración inicial trae teclado en pantalla. Para los pasos 2–5 sí conviene conectar un teclado. |
 
 Los `.deb` están en las publicaciones `linux-v…` de <https://github.com/Sabbag-Rad/KioskBrowser-updates/releases>. Las publicaciones `v1.x` son las de Android.
 
@@ -111,12 +130,22 @@ kioskbrowser
 
 La app se abre a pantalla completa:
 
-1. Pulsa **F2** y escribe el PIN `1234`. Se abre el panel.
-2. Entra en **Configuración** y escribe la URL del turnero. Guarda. Esta configuración es solo del administrador; el usuario del kiosko se configura en el paso 6.
-3. Comprueba que el turnero carga y que el **Monitor** y la **Conectividad** muestran datos.
+1. Si pide **Configuración inicial**, escribe un ID de prueba (por ejemplo `prueba-admin`) y guarda.
+2. Comprueba que el turnero carga.
+3. Pulsa **F2** y escribe el PIN `1234`. Comprueba que el **Monitor** y la **Conectividad** muestran datos.
 4. Para cerrar la app, en el panel pulsa **Cerrar sesión del kiosko** y escribe el PIN. Fuera de la sesión del kiosko, ese botón solo cierra la app.
 
-Las actualizaciones no se pueden probar desde el administrador porque no pertenece al grupo `kioskbrowser`. Es normal.
+Lo que configures aquí es solo del administrador: el usuario `kiosk` tiene su propia configuración (sección 6). Si usaste un ID de prueba con la administración remota, elimina ese equipo del panel al terminar.
+
+**En esta prueba es normal que aparezcan el teclado en pantalla y los gestos de Ubuntu.** Los pone el escritorio GNOME del administrador, no la app. En la sesión del kiosko no existen (sección 5).
+
+**Las actualizaciones fallan aquí con «EACCES: permission denied»**: solo los miembros del grupo `kioskbrowser` pueden dejar una actualización en `/var/lib/kioskbrowser/updates`, y el administrador no lo es. Es lo esperado. Si de verdad necesitas probar las actualizaciones desde el administrador, agrégalo al grupo, cierra sesión y vuelve a entrar:
+
+```
+sudo usermod -aG kioskbrowser $USER
+```
+
+En un kiosko no hace falta: `kioskbrowser-setup` ya mete al usuario `kiosk` en ese grupo.
 
 ---
 
@@ -152,40 +181,70 @@ sudo reboot
 
 Esta opción desactiva Wayland en todo el equipo, también para el administrador. En un kiosko no causa problemas.
 
+Comprueba que todo quedó bien:
+
+```
+id kiosk
+```
+
+Debe existir el usuario y aparecer `kioskbrowser` entre sus grupos. Si responde «no existe ese usuario», el script no se ejecutó: repítelo. Sin este paso, el equipo no entra solo al kiosko y las actualizaciones fallan con «EACCES».
+
 ### Cómo funciona la sesión del kiosko
 
-- No hay escritorio, barra de tareas ni menús: solo la app.
-- La pantalla nunca se apaga ni se bloquea.
-- No hay teclado en pantalla: la sesión no tiene escritorio, así que no aparece el de Ubuntu.
-- No funcionan los gestos (pellizco, deslizar para volver, arrastrar) ni los atajos del navegador (recargar, zoom, imprimir, atrás).
-- **Ctrl + Alt + F1…F12 está desactivado en la sesión del kiosko**: no se puede cambiar a otra consola. Para trabajar como administrador, usa **Cerrar sesión del kiosko** en el panel (pide el PIN).
-- Si la app se cierra o falla, se vuelve a abrir a los **2 segundos**.
-- Si el equipo se queda sin luz, al volver la corriente entra solo al kiosko. Para que también se encienda solo, activa en la BIOS/UEFI la opción «Restore on AC power loss» o «Power On after power failure».
+Estas protecciones son las mismas que tiene hoy el kiosko en uso y vienen todas del paquete y de `kioskbrowser-setup`. No hay que tocar nada más.
+
+| Protección | Cómo se consigue |
+| --- | --- |
+| Sin escritorio, barra superior, menús ni otras aplicaciones | La sesión KioskBrowser es una sesión X11 sin escritorio ni gestor de ventanas: solo ejecuta la app. |
+| **Sin teclado en pantalla de Ubuntu** (ni al deslizar desde abajo) | Ese teclado y sus gestos son de GNOME, y en esta sesión GNOME no se ejecuta. El único teclado en pantalla es el de la configuración inicial de la app. |
+| **Sin gestos** (pellizco, deslizar desde los bordes, tres dedos, volver atrás) | No hay GNOME que los interprete, y la app bloquea el zoom por pellizco y el de Ctrl + rueda. |
+| Sin atajos del navegador (recargar, zoom, imprimir, atrás, herramientas de desarrollo) ni menú contextual | Los bloquea la app. |
+| Sin salir a otra consola | **Ctrl + Alt + F1…F12** y **Ctrl + Alt + Retroceso** están desactivados en la sesión del kiosko. |
+| Sin ventanas nuevas | Los enlaces que abren otra ventana se cargan en la misma vista. |
+| La pantalla nunca se apaga ni se bloquea | La sesión desactiva el salvapantallas y el ahorro de energía de la pantalla. |
+| La app se recupera sola | Si se cierra o falla, la sesión la vuelve a abrir a los **2 segundos**. |
+| Solo se sale con PIN | Para trabajar como administrador: panel → **Cerrar sesión del kiosko** (pide el PIN). |
+
+Si el equipo se queda sin luz, al volver la corriente entra solo al kiosko. Para que también se encienda solo, activa en la BIOS/UEFI la opción «Restore on AC power loss» o «Power On after power failure».
+
+**Si en el kiosko ves el teclado de Ubuntu, la barra superior o funcionan los gestos**, el equipo no está en la sesión del kiosko: entró con el escritorio normal. Ejecuta `sudo kioskbrowser-setup` (y, si sigue igual, `sudo kioskbrowser-setup --forzar-x11`) y reinicia.
 
 ---
 
 ## 6. Primera configuración en el kiosko
 
-Al primer arranque la app **no carga el turnero**: muestra la pantalla **Configuración inicial**, que pide el **ID de kiosko** (obligatorio: letras, números, punto, guion o guion bajo, máximo 40) y, si quieres, la **Sede**. No pide PIN porque todavía no hay nada que proteger. La pantalla trae un **teclado en pantalla** (no hace falta conectar un teclado; también funciona uno físico). Al pulsar **Guardar** se valida, se guarda y se carga el turnero. Este ID es el que identifica el equipo en la administración remota (sección 7.1), y no puede quedar vacío después.
+### 6.1 Configuración inicial (en la pantalla táctil)
 
-Después, la app abre una página de ejemplo porque todavía no tiene la URL del turnero.
+Al primer arranque la app **no carga el turnero**: muestra la pantalla **Configuración inicial**. Trae su propio **teclado en pantalla**, así que no hace falta conectar un teclado (si hay uno, también funciona). No pide PIN porque todavía no hay nada que proteger.
 
-1. Pulsa **F2** y escribe el PIN `1234`.
-2. Entra en **Configuración** y completa:
+1. **ID de kiosko** (obligatorio): único por equipo. Solo letras, números, punto, guion y guion bajo, máximo 40 caracteres. Usa un nombre que se entienda en el panel, por ejemplo `sede3-entrada-01`.
+2. **Sede**: el código de la sede, por ejemplo `3`. Es opcional, pero el turnero la necesita para saber dónde está. Sin ella, la página dice «No es posible continuar en este kiosko».
+3. Pulsa **Guardar**. Se carga el turnero.
 
-   | Campo | Qué poner |
-   | --- | --- |
-   | URL | `https://turnero.sabbagradiologos.com/frontdesk/check-in/welcome` |
-   | Sede | El nombre o código de la sede. |
-   | ID de kiosko (obligatorio) | Ya lo escribiste en la pantalla inicial; aquí se puede cambiar (único por equipo). |
-   | Parámetros extra | Solo si el turnero los pide. |
-   | Orientación | Por defecto «Mantener la del sistema» (no gira nada). La sesión del kiosko no tiene escritorio, así que **no aplica el giro que se configuró en Ajustes de Ubuntu con el administrador**: si en el kiosko la pantalla sale en su posición original, elige aquí «Girada 90° a la izquierda/derecha» o «180°» hasta que quede bien. Se recuerda y se aplica en cada arranque. |
-   | Zoom | 100 % por defecto; 150 % para verlo más grande. |
-   | Tema del panel | Sistema, claro u oscuro. |
+El ID identifica el equipo en la administración remota (sección 7.1) y ya no puede quedar vacío. Si dos equipos usan el mismo ID, el segundo no se puede registrar en el panel.
 
-3. **Cambia el PIN** en Configuración y anótalo en un lugar seguro. Se guarda cifrado con hash. Si se pierde, consulta la sección 9.
-4. Si lo necesitas, cambia las teclas: **F2** abre el panel y **F12** es la tecla de salida. Pulsa **Asignar** y luego la tecla.
-5. Guarda. El turnero se carga con la sede y el ID como parámetros.
+### 6.2 Ajustes con el PIN
+
+Pulsa **F2** y escribe el PIN `1234`. En **Configuración** deja todo **igual que en el kiosko de referencia**:
+
+| Campo | Valor de referencia | Notas |
+| --- | --- | --- |
+| URL | `https://checkin.sabbagradiologos.com/frontdesk/check-in/welcome` | Ya viene puesta por defecto. Comprueba que incluye `/frontdesk/`. |
+| Sede | La de la 6.1 | Se envía al turnero como `?sede=…`. |
+| ID de kiosko | El de la 6.1 | Se envía como `kiosk_id=…`. |
+| Parámetros extra | Vacío | Solo si el turnero los pide. |
+| Orientación | La que deje la pantalla bien | Ver abajo. |
+| Zoom | **150 %** | Igual que el kiosko actual. Solo se cambia aquí: el pellizco y Ctrl + rueda están bloqueados. |
+| Tema del panel | Sistema | Solo afecta al panel, no al turnero. |
+
+**Orientación:** la sesión del kiosko **no aplica el giro configurado en Ajustes de Ubuntu** con el administrador. Por eso, aunque en el escritorio del administrador la pantalla se vea bien, en el kiosko puede salir en su posición original. Por defecto está «Mantener la del sistema», que no gira nada. Si sale girada, prueba «Girada 90° a la izquierda», «a la derecha» o «180°» hasta que quede bien. Al guardar, la app se reinicia sola (unos 3 s) para aplicarlo, y lo recuerda en cada arranque. Después, **toca las cuatro esquinas** y comprueba que la pantalla responde donde tocas.
+
+Después:
+
+1. **Cambia el PIN** en Configuración y anótalo en un lugar seguro. Se guarda cifrado con hash. Si se pierde, consulta la sección 9.
+2. Si lo necesitas, cambia las teclas: **F2** abre el panel y **F12** es la tecla de salida. Pulsa **Asignar** y luego la tecla.
+3. Guarda. El turnero se carga con la sede y el ID como parámetros.
+4. Comprueba que el **Modo mantenimiento** está **desactivado**, en la herramienta **Mantenimiento**. El inicio del panel debe decir «Kiosko listo · Sesión dedicada» y no «Mantenimiento activo · salida libre». Con el modo activo, el panel y la salida no piden PIN.
 
 La configuración se guarda en `/home/kiosk/.config/KioskBrowser/config.json` con permisos `0600`, legible solo por el usuario `kiosk`.
 
@@ -207,12 +266,22 @@ El **modo mantenimiento** deja usar el panel sin PIN. Desactívalo siempre al te
 
 ---
 
-### 7.1 Administración remota (opcional)
+### 7.1 Administración remota
 
-Desde otro dispositivo se puede ver el estado de cada turnero (en línea, habilitado, si está en el turnero o en el menú) y mandarle órdenes: abrir el menú (como F12), volver al turnero, recargar, reiniciar, habilitar o deshabilitar y pedir un reporte de fallas. Así no hace falta conectar un teclado al equipo. Usa Supabase: el contrato está en [`../supabase/CONTRATO.md`](../supabase/CONTRATO.md) y el panel de administración en [`../admin/README.md`](../admin/README.md).
+Desde otro dispositivo (celular o PC) se puede ver el estado de cada turnero: en línea, habilitado, y si está en el turnero o en el menú. También se le pueden mandar órdenes: abrir el menú (como F2), volver al turnero, recargar, reiniciar la app, habilitar o deshabilitar y pedir un reporte de fallas. Así no hace falta conectar un teclado al equipo. Usa Supabase: el contrato está en [`../supabase/CONTRATO.md`](../supabase/CONTRATO.md) y el panel de administración en [`../admin/README.md`](../admin/README.md).
 
-- Se configura en el paquete (`main/remote-config.json`, con la URL del proyecto y la clave pública anon). Si está vacía, esta función no hace nada y el turnero funciona igual.
-- Un equipo nuevo aparece en el panel como **pendiente**: hasta que un administrador lo apruebe solo informa su estado y no recibe órdenes.
+**Para un turnero nuevo:**
+
+1. Termina la sección 6. Con internet, en pocos segundos el equipo aparece en el panel, en **Nuevos dispositivos**, como **Pendiente**, con su ID y su sede.
+2. Comprueba que el ID es el que escribiste y pulsa **Aprobar**. Si no lo reconoces, pulsa **Rechazar**.
+3. La tarjeta debe mostrar **En línea**, **Habilitado** y **Turnero operativo**.
+4. Prueba **Abrir menú**: el menú se abre en el equipo. Después pulsa **Volver al turnero**.
+
+Detalles:
+
+- Viene configurada en el paquete desde la 1.0.3 (`main/remote-config.json`, con la URL del proyecto y la clave pública anon). Si está vacía, esta función no hace nada y el turnero funciona igual.
+- Mientras un equipo está **pendiente**, solo informa su estado y no recibe órdenes.
+- El panel marca un equipo como desconectado si pasa más de 30 s sin noticias de él: app cerrada, equipo apagado o sin red.
 - **Deshabilitar** muestra encima del turnero la pantalla «Fuera de servicio» (el turnero sigue cargado detrás y no se recarga). Se mantiene aunque no haya red y F2/F12 siguen funcionando.
 - Las órdenes no piden PIN (ya vienen autenticadas por el administrador), pero el menú que abre «abrir menú» sigue pidiendo el PIN para cada herramienta.
 - En el inicio del panel local, la fila **Administración remota** muestra el estado: no configurada, conectando, pendiente de aprobación, conectada, revocada o sin conexión (más el último error). Los fallos se anotan en el Centro de errores (categoría «Administración remota»).
@@ -235,6 +304,8 @@ Desde otro dispositivo se puede ver el estado de cada turnero (en línea, habili
 5. Si todo es correcto, instala con `apt-get` y cierra la app, y la sesión la vuelve a abrir con la versión nueva. Si algo falla, no instala nada y el motivo aparece en el **Centro de errores**, en la categoría Actualizaciones.
 
 El usuario `kiosk` nunca puede instalar nada por su cuenta: solo puede dejar el archivo descargado. Un paquete sin la firma correcta se rechaza siempre.
+
+**Quién puede actualizar:** solo los usuarios del grupo `kioskbrowser` pueden dejar el archivo en `/var/lib/kioskbrowser/updates` (permisos `root:kioskbrowser 2770`). `kioskbrowser-setup` mete ahí al usuario `kiosk`. Si la actualización falla con **«EACCES: permission denied»**, la app está corriendo con un usuario que no es del grupo: casi siempre porque se abrió desde el escritorio del administrador o porque no se ejecutó `kioskbrowser-setup`. Ver sección 9.
 
 ### Actualizar a mano (sin internet o por USB)
 
@@ -291,6 +362,13 @@ En el PC de compilación, dentro de WSL Ubuntu:
 | «Error de certificado» o «SSL» en el Centro de errores | Revisa la fecha y hora (`timedatectl`). La app nunca acepta certificados inválidos, a propósito. |
 | La pantalla sale girada o en su posición original | En Configuración → Orientación prueba «Girada 90° a la izquierda», «a la derecha» o «180°». «Mantener la del sistema» no toca el giro. |
 | La actualización no se instala | Revisa el motivo en el Centro de errores. Comprueba que el servicio está activo con `systemctl status kioskbrowser-update.path`. |
+| La actualización falla con «EACCES: permission denied, access '/var/lib/kioskbrowser/updates'» | La app corre con un usuario que no es del grupo `kioskbrowser`. Comprueba con `id kiosk` que el usuario existe y está en el grupo; si no, ejecuta `sudo kioskbrowser-setup` y reinicia. Si estabas probando desde el administrador, es lo esperado (sección 4). |
+| Aparece el teclado en pantalla de Ubuntu, la barra superior o funcionan los gestos (deslizar desde abajo, tres dedos) | El equipo está en el escritorio normal, no en la sesión del kiosko. Ejecuta `sudo kioskbrowser-setup` y reinicia; si sigue igual, `sudo kioskbrowser-setup --forzar-x11` y reinicia. |
+| El turnero dice «No es posible continuar en este kiosko» | Falta la sede o la URL no es la correcta. Revisa en Configuración la sede y que la URL incluya `/frontdesk/` (sección 6.2). |
+| El turnero se queda con «Cargando» encima de los términos o la política de privacidad | Es un error de la página del check-in, no de la app (Sabbag-Rad/turnero-app#601). Desde el panel de administración pulsa **Recargar** o **Volver al turnero**. |
+| El equipo no aparece en el panel de administración | Comprueba que tiene la 1.0.3 o posterior (Actualizaciones) y que hay internet (Conectividad). En el inicio del panel local, mira la fila **Administración remota**: muestra el estado y el último error. |
+| En el panel aparece «Desconectado» | La app está cerrada, el equipo está apagado o no tiene red. Si alguien usó **Cerrar sesión del kiosko**, la app no se vuelve a abrir hasta reiniciar el equipo. |
+| El toque no coincide con donde se ve | Revisa la orientación (sección 6.2) y vuelve a tocar las cuatro esquinas. |
 | Se perdió el PIN | Reinicia el equipo; en el menú GRUB (mantén Shift o Esc al encender) elige «Opciones avanzadas → modo de recuperación → root». Ejecuta `mount -o remount,rw /` y `rm /home/kiosk/.config/KioskBrowser/config.json`, y después `reboot`. También sirve entrar por SSH, si el equipo lo tiene (`sudo rm …`). Al reiniciar, el PIN vuelve a `1234`, pero también se borran la URL, la sede y el ID. Configúralo de nuevo (sección 6). |
 
 ---
@@ -317,16 +395,36 @@ En el PC de compilación, dentro de WSL Ubuntu:
 
 Marca cada punto en la primera instalación:
 
+**Instalación**
+
 - [ ] `dpkg --print-architecture` y el `.deb` correcto.
 - [ ] `sudo apt install ./…deb` termina sin errores.
 - [ ] `systemctl is-enabled kioskbrowser-update.path` responde `enabled`.
 - [ ] `sudo kioskbrowser-setup` termina en «Listo».
+- [ ] `id kiosk` muestra el grupo `kioskbrowser`.
 - [ ] Al reiniciar entra solo al kiosko, sin escritorio.
-- [ ] F2 + PIN abre el panel; la URL, la sede y el ID están configurados y el turnero carga.
+
+**Configuración (igual que el kiosko de referencia)**
+
+- [ ] ID de kiosko único y sede escritos en la configuración inicial.
+- [ ] URL `https://checkin.sabbagradiologos.com/frontdesk/check-in/welcome` y el turnero carga (sin «No es posible continuar en este kiosko»).
+- [ ] Zoom al 150 %.
+- [ ] Orientación correcta y el toque coincide en las cuatro esquinas.
 - [ ] El PIN está cambiado y anotado.
+- [ ] Modo mantenimiento desactivado («Kiosko listo · Sesión dedicada»).
 - [ ] Monitor y Conectividad muestran datos.
-- [ ] La orientación es correcta.
-- [ ] «Cerrar sesión del kiosko» (con el PIN) lleva a la pantalla de inicio de sesión de Ubuntu.
-- [ ] «Cerrar sesión del kiosko» lleva a la pantalla de inicio de Ubuntu, y al reiniciar el equipo vuelve al kiosko.
-- [ ] Exportar diagnóstico a una USB funciona.
+
+**Bloqueos**
+
+- [ ] Deslizar desde abajo y desde los bordes **no** abre el teclado de Ubuntu ni nada más.
+- [ ] El pellizco no hace zoom.
+- [ ] Ctrl + Alt + F3 no cambia de pantalla (con teclado conectado).
+- [ ] F5 y Ctrl + R no recargan, y el clic derecho no abre menú.
 - [ ] La pantalla no se apaga después de 15 minutos sin uso.
+
+**Administración remota y salida**
+
+- [ ] El equipo aparece en el panel de administración, está aprobado y en «En línea · Turnero operativo».
+- [ ] «Abrir menú» y «Volver al turnero» desde el panel funcionan.
+- [ ] «Cerrar sesión del kiosko» (con el PIN) lleva a la pantalla de inicio de Ubuntu, y al reiniciar el equipo vuelve al kiosko.
+- [ ] Exportar diagnóstico a una USB funciona.

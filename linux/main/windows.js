@@ -100,7 +100,7 @@ class Kiosk {
 
   get pageWc() { return this.pageView && !this.pageView.webContents.isDestroyed() ? this.pageView.webContents : null; }
   get overlayWc() { return this.overlayView ? this.overlayView.webContents : null; }
-  get panelWc() { return this.panel && !this.panel.isDestroyed() ? this.panel.webContents : null; }
+  get panelWc() { return this.panel && !this.panel.webContents.isDestroyed() ? this.panel.webContents : null; }
   displayBounds() { return screen.getPrimaryDisplay().bounds; }
   preload(name) { return path.join(this.root, 'preload', name); }
 
@@ -134,7 +134,7 @@ class Kiosk {
 
   refit() {
     const b = this.displayBounds();
-    for (const w of [this.win, this.panel]) if (w && !w.isDestroyed()) w.setBounds(b);
+    if (this.win && !this.win.isDestroyed()) this.win.setBounds(b);
     this.fit();
   }
 
@@ -142,6 +142,7 @@ class Kiosk {
     if (!this.win || this.win.isDestroyed()) return;
     const [w, h] = this.win.getContentSize();
     this.pageView?.setBounds({ x: 0, y: 0, width: w, height: h });
+    this.panel?.setBounds({ x: 0, y: 0, width: w, height: h });
     this.layoutOverlay();
   }
 
@@ -155,6 +156,7 @@ class Kiosk {
     this.pageView = view;
     this.win.contentView.addChildView(view);
     if (this.overlayView) this.win.contentView.addChildView(this.overlayView); // la capa de estado siempre encima
+    if (this.panel) this.win.contentView.addChildView(this.panel); // y el panel por encima de todo
     this.fit();
     const wc = view.webContents;
 
@@ -500,15 +502,6 @@ class Kiosk {
     });
   }
 
-  /** La URL nueva se aplica al recargar a pedido o en el próximo inicio; nunca a mitad de una operación. */
-  askApplyNewUrl() {
-    this.setOverlay({
-      mode: 'prompt', icon: 'refresh', title: 'Nueva URL configurada',
-      message: 'La página actual sigue abierta para no interrumpir una operación en curso. La nueva URL se aplicará en el próximo inicio del navegador, o ahora si recargas.',
-      primary: { id: 'apply', label: 'Recargar ahora' }, secondary: { id: 'later', label: 'Más tarde' },
-    });
-  }
-
   /** Acciones de los botones de la capa de estado (llegan por IPC desde overlay.html). */
   overlayAction(id) {
     switch (id) {
@@ -520,8 +513,6 @@ class Kiosk {
         this.onConnectivity(conn.state());
         if (conn.state() === conn.State.NO_NETWORK) this.sendOverlayToast('Sigue sin conexión. La página no se recargó.');
         break;
-      case 'apply': this.setOverlay({ mode: 'none' }); this.loadTarget(); break;
-      case 'later': this.setOverlay({ mode: 'none' }); break;
       default: break;
     }
   }
@@ -556,24 +547,37 @@ class Kiosk {
    * (tecla de salida: cada herramienta pide el PIN, como en Android).
    */
   openPanel({ pin = false, intent = 'home' } = {}) {
-    if (this.panelWc) { this.panel.focus(); return; }
+    if (this.panelWc) { this.panelWc.focus(); return; }
+    if (!this.win || this.win.isDestroyed()) return;
     const qa = this.config.get('qaMode');
     this.panelState = { unlocked: qa, intent, saved: false, startAtPin: !qa && (pin || intent === 'recover'), report: null };
-    const win = new BrowserWindow({
-      ...this.displayBounds(), frame: false, kiosk: true, show: false, autoHideMenuBar: true, backgroundColor: '#0B1020', title: 'KioskBrowser · Panel',
-      webPreferences: secureWebPreferences(this.preload('panel.js')),
-    });
-    win.setMenu(null);
-    this.panel = win;
-    const wc = win.webContents;
+    // El panel es una vista dentro de la misma ventana (no una ventana aparte): queda encima de la página y de la capa de estado.
+    const view = new WebContentsView({ webPreferences: secureWebPreferences(this.preload('panel.js')) });
+    view.setBackgroundColor('#0B1020');
+    this.panel = view;
+    this.win.contentView.addChildView(view);
+    this.fit();
+    const wc = view.webContents;
     wc.on('will-navigate', (e) => e.preventDefault());
     wc.setWindowOpenHandler(() => ({ action: 'deny' }));
-    win.once('ready-to-show', () => { win.show(); win.moveTop(); win.focus(); });
-    win.on('closed', () => this.onPanelClosed());
-    win.loadFile(path.join(this.root, 'panel', 'index.html')).catch(() => {});
+    wc.on('context-menu', (e) => e.preventDefault());
+    wc.on('did-finish-load', () => {
+      if (wc.isDestroyed()) return;
+      wc.setVisualZoomLevelLimits(1, 1).catch(() => {}); // sin zoom con pellizco (necesita el marco ya cargado)
+      wc.focus();
+    });
+    wc.on('render-process-gone', () => { if (this.panel === view) this.closePanel(); });
+    wc.loadFile(path.join(this.root, 'panel', 'index.html')).catch(() => {});
   }
 
-  closePanel() { if (this.panelWc) this.panel.close(); }
+  closePanel() {
+    const view = this.panel;
+    if (!view) return;
+    this.panel = null; // evita que onPanelClosed corra dos veces
+    try { this.win?.contentView.removeChildView(view); } catch { /* ya no es hija */ }
+    if (!view.webContents.isDestroyed()) view.webContents.close();
+    this.onPanelClosed();
+  }
 
   /** Al volver al turnero: se aplica lo guardado (como RESULT_OK en Android). */
   onPanelClosed() {
@@ -590,7 +594,7 @@ class Kiosk {
     if (this.setupActive && this.config.get('deviceId')) { this.finishSetup(); return; } // el ID se puso desde el panel
     if (this.rendererGone) this.recoverNavigation(); // el administrador decidió recuperar la navegación
     else if (this.pageError) this.loadTarget(); // la página no había cargado: no hay nada que interrumpir
-    else if (this.config.buildTargetUrl() !== this.loadedTarget) this.askApplyNewUrl();
+    else if (this.config.buildTargetUrl() !== this.loadedTarget) { this.loadTarget(); this.toast('Configuración aplicada'); }
     else this.toast('Configuración aplicada');
   }
 }

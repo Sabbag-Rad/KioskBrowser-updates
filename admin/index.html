@@ -36,10 +36,12 @@
     </header>
 
     <div class="filtros">
-      <label class="sr-only" for="buscar">Buscar por ID de kiosko</label>
-      <input id="buscar" type="search" placeholder="Buscar por ID de kiosko">
+      <label class="sr-only" for="buscar">Buscar por ID, sede o IP</label>
+      <input id="buscar" type="search" placeholder="Buscar por ID, sede o IP">
       <label class="sr-only" for="filtro-sede">Filtrar por sede</label>
       <select id="filtro-sede"><option value="">Todas las sedes</option></select>
+      <button id="limpiar-filtros" class="btn" type="button" hidden>Limpiar filtros</button>
+      <div id="filtro-estado" class="filtro-estado" role="group" aria-label="Filtrar por estado"></div>
     </div>
 
     <main>
@@ -51,11 +53,11 @@
       <section>
         <h2>Turneros <span id="n-aprobados" class="chip"></span></h2>
         <div id="lista-aprobados" class="rejilla"></div>
-        <p id="vacio-aprobados" class="vacio" hidden>No hay turneros aprobados que coincidan.</p>
+        <p id="vacio-aprobados" class="vacio" hidden>Todavía no hay turneros aprobados.</p>
       </section>
 
       <details id="sec-revocados" hidden>
-        <summary>Revocados <span id="n-revocados" class="chip"></span></summary>
+        <summary>Quitados del panel <span id="n-revocados" class="chip"></span></summary>
         <div id="lista-revocados" class="rejilla"></div>
       </details>
     </main>
@@ -73,7 +75,21 @@
     </form>
   </dialog>
 
-  <dialog id="dlg-reporte" aria-labelledby="reporte-titulo">
+  <dialog id="dlg-clave" aria-labelledby="clave-titulo">
+    <form method="dialog">
+      <h2 id="clave-titulo"></h2>
+      <p id="clave-texto"></p>
+      <label for="clave-confirmar">Contraseña de administrador</label>
+      <input id="clave-confirmar" type="password" autocomplete="current-password">
+      <p id="clave-error" class="error" role="alert" hidden></p>
+      <div class="acciones">
+        <button class="btn" value="no" type="submit" formnovalidate>Cancelar</button>
+        <button id="clave-ok" class="btn primario" value="si" type="submit">Confirmar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-reporte"aria-labelledby="reporte-titulo">
     <h2 id="reporte-titulo">Reporte</h2>
     <pre id="reporte-texto" tabindex="0"></pre>
     <div class="acciones">

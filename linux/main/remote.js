@@ -10,6 +10,7 @@ const path = require('node:path');
 const { writeFileAtomic } = require('./config');
 
 const HEARTBEAT_MS = 5_000;
+const REVOKED_MS = 60_000; // equipo quitado del panel: sigue informando, pero más espaciado
 const RETRY_MS = 15_000;
 const REQUEST_TIMEOUT_MS = 10_000;
 const LOG_EVERY_MS = 600_000; // como máximo un registro cada 10 min por tipo de error
@@ -95,7 +96,7 @@ class RemoteAgent {
   }
 
   schedule(ms) {
-    if (this.stopped || this.revoked) return;
+    if (this.stopped) return;
     if (this.timer) this.clearT(this.timer);
     this.timer = this.setT(() => this.tick(), ms);
   }
@@ -112,12 +113,12 @@ class RemoteAgent {
       this.recordError(e);
     }
     this.running = false;
-    this.schedule(this.failing ? RETRY_MS : HEARTBEAT_MS);
+    this.schedule(this.failing ? RETRY_MS : (this.revoked ? REVOKED_MS : HEARTBEAT_MS));
   }
 
   /** Cambió el ID de kiosko o la sede: se vuelve a registrar enseguida. */
   onConfigChanged() {
-    if (!this.configured || this.running || this.revoked) return;
+    if (!this.configured || this.running) return;
     this.schedule(0);
   }
 
@@ -128,7 +129,6 @@ class RemoteAgent {
     const sede = this.d.config.get('sede');
     const key = `${id}|${sede}`;
     if (!this.registered || key !== this.regKey) await this.register(id, sede, key);
-    if (this.revoked) return;
     await this.heartbeat();
   }
 
@@ -219,12 +219,9 @@ class RemoteAgent {
     if (typeof r.status === 'string') {
       const was = this.status_;
       this.status_ = r.status;
-      if (r.status === 'revoked') {
-        this.revoked = true;
-        if (this.timer) this.clearT(this.timer);
-        this.timer = null;
-        if (was !== 'revoked') this.logOnce('REVOCADO', 'Este equipo fue revocado desde la administración remota: no recibirá órdenes hasta reiniciar la app');
-      }
+      this.revoked = r.status === 'revoked';
+      if (this.revoked && was !== 'revoked') this.logOnce('REVOCADO', 'Este equipo fue quitado del panel de administración: no recibirá órdenes hasta que lo vuelvan a agregar');
+      else if (!this.revoked && was === 'revoked') this.d.log('REMOTE', 'INFO', 'El equipo se volvió a agregar al panel de administración');
     }
     if (typeof r.enabled === 'boolean') {
       this.enabled = r.enabled;
@@ -244,6 +241,7 @@ class RemoteAgent {
     this.lastOkAt = this.now();
     this.lastError = '';
     this.applyReply(r);
+    if (this.revoked) return; // sin órdenes mientras esté quitado del panel
     for (const c of Array.isArray(r?.commands) ? r.commands : []) await this.runCommand(c);
   }
 
@@ -359,4 +357,4 @@ class RemoteAgent {
   }
 }
 
-module.exports = { RemoteAgent, loadRemoteConfig, ID_EN_USO, HEARTBEAT_MS, RETRY_MS };
+module.exports = { RemoteAgent, loadRemoteConfig, ID_EN_USO, HEARTBEAT_MS, RETRY_MS, REVOKED_MS };

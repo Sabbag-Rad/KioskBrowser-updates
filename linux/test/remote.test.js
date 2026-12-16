@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { RemoteAgent, loadRemoteConfig } = require('../main/remote');
+const { RemoteAgent, loadRemoteConfig, REVOKED_MS, HEARTBEAT_MS } =require('../main/remote');
 
 const URL_ = 'https://x.supabase.test';
 
@@ -294,16 +294,32 @@ test('sin URL configurada no hace nada', async () => {
   assert.equal(s.agent.status().configured, false);
 });
 
-test('revoked detiene los latidos', async () => {
+test('revoked sigue latiendo a REVOKED_MS, ignora órdenes y retoma al volver a approved', async () => {
   const routes = happy();
-  routes[RPC('device_heartbeat')] = HB({ status: 'revoked' });
+  routes[RPC('device_heartbeat')] = [
+    HB({ status: 'revoked', commands: [{ id: 'c1', type: 'reload' }] }),
+    HB({ status: 'revoked' }),
+    HB({ status: 'approved', commands: [{ id: 'c2', type: 'reload' }] }),
+  ];
   const s = setup(routes);
   s.agent.start();
   await s.step();
-  assert.equal(s.pending().length, 0);
   assert.equal(s.agent.status().state, 'revocada');
+  assert.equal(s.pending()[0].ms, REVOKED_MS);
+  assert.equal(s.kiosk.loads, undefined); // la orden se ignora
+  assert.equal(s.fetch.route(RPC('device_command_result')).length, 0);
+  assert.ok(s.logs.some((l) => l[2].includes('quitado del panel')));
+  // onConfigChanged ya no se bloquea: vuelve a registrar enseguida
   s.agent.onConfigChanged();
-  assert.equal(s.pending().length, 0);
+  assert.equal(s.pending()[0].ms, 0);
+  await s.step();
+  assert.equal(s.pending()[0].ms, REVOKED_MS);
+  // el servidor lo vuelve a aprobar: HEARTBEAT_MS y órdenes otra vez
+  await s.step();
+  assert.equal(s.agent.status().state, 'conectada');
+  assert.equal(s.pending()[0].ms, HEARTBEAT_MS);
+  assert.equal(s.kiosk.loads, 1);
+  assert.ok(s.logs.some((l) => l[1] === 'INFO' && l[2].includes('se volvió a agregar')));
 });
 
 test('sin ID de kiosko no registra; al ponerlo, onConfigChanged lo registra enseguida', async () => {

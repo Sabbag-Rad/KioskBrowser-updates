@@ -23,6 +23,10 @@ h2 { font-size: 1.1rem; margin: 1.4rem 0 .6rem; }
 .barra h1 { flex: 1; }
 .filtros { display: flex; flex-wrap: wrap; gap: .6rem; padding: .8rem 1rem 0; }
 .filtros input, .filtros select { flex: 1 1 12rem; }
+.filtro-estado { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: .5rem; }
+.filtro-btn { min-height: 44px; padding: .3rem .9rem; cursor: pointer; font: inherit; font-weight: 600; color: var(--texto); }
+.filtro-btn[aria-pressed="true"] { background: var(--primario); color: var(--primario-texto); border-color: var(--primario); }
+.filtro-btn:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
 main { padding: 0 1rem 3rem; }
 details { margin-top: 1.4rem; }
 summary { font-size: 1.1rem; font-weight: 600; cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: .5rem; }

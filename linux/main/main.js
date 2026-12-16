@@ -448,7 +448,7 @@ function registerIpc() {
 
   // --- capa de estado del kiosko (sin PIN: la recuperación pide el PIN en el panel)
   register('overlay:action', ({ id }) => {
-    if (['retry', 'check', 'apply', 'later'].includes(id)) kiosk.overlayAction(id);
+    if (['retry', 'check'].includes(id)) kiosk.overlayAction(id);
     return { ok: true };
   }, { from: 'overlay', protectedChannel: false });
 

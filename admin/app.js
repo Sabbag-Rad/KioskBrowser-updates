@@ -26,6 +26,13 @@ let ordenes = [];               // últimas órdenes (más nuevas primero)
 let reportes = [];              // metadatos de reportes (sin contenido)
 let canal = null, tReintento = null, tTick = null, tRespaldo = null;
 
+// Filtros de la lista de turneros, persistidos entre visitas.
+const FILTRO_DEF = { q: '', sede: '', estado: 'todos' };
+const filtro = { ...FILTRO_DEF };
+try { Object.assign(filtro, JSON.parse(localStorage.getItem('kb-filtros')) || {}); } catch { /* sin filtros guardados */ }
+const guardarFiltro = () => { try { localStorage.setItem('kb-filtros', JSON.stringify(filtro)); } catch { /* almacenamiento no disponible */ } };
+const filtroActivo = () => filtro.q !== '' || filtro.sede !== '' || filtro.estado !== 'todos';
+
 // ───────────── Utilidades ─────────────
 function h(tag, props = {}, ...hijos) {
   const e = document.createElement(tag);
@@ -68,6 +75,39 @@ function confirmar(titulo, texto, okTexto = 'Confirmar') {
     dlg.addEventListener('close', () => res(dlg.returnValue === 'si'), { once: true });
     dlg.returnValue = 'no';
     dlg.showModal();
+  });
+}
+
+// Pide la contraseña del administrador y la verifica con Supabase. Devuelve true/false.
+// La contraseña solo vive en el input y se vacía al cerrar. SIGNED_IN no dispara nada en onAuthStateChange.
+async function confirmarConClave(titulo, texto, okTexto = 'Confirmar') {
+  $('clave-titulo').textContent = titulo;
+  $('clave-texto').textContent = texto;
+  $('clave-ok').textContent = okTexto;
+  const dlg = $('dlg-clave'), input = $('clave-confirmar'), err = $('clave-error'), ok = $('clave-ok');
+  input.value = ''; err.hidden = true; ok.disabled = false;
+  const email = (await sb.auth.getUser()).data.user?.email;
+  return new Promise((res) => {
+    const alEnviar = async (ev) => {
+      if (ev.submitter?.value !== 'si') return; // Cancelar cierra el diálogo normalmente
+      ev.preventDefault();
+      if (!input.value || ok.disabled) return;
+      ok.disabled = true;
+      const { error } = await sb.auth.signInWithPassword({ email, password: input.value });
+      ok.disabled = false;
+      if (error) { err.textContent = 'Contraseña incorrecta'; err.hidden = false; input.select(); return; }
+      dlg.returnValue = 'si';
+      dlg.close('si');
+    };
+    dlg.querySelector('form').addEventListener('submit', alEnviar);
+    dlg.addEventListener('close', () => {
+      dlg.querySelector('form').removeEventListener('submit', alEnviar);
+      input.value = '';
+      res(dlg.returnValue === 'si');
+    }, { once: true });
+    dlg.returnValue = 'no';
+    dlg.showModal();
+    input.focus();
   });
 }
 
@@ -182,7 +222,7 @@ function iniciarPanel() {
   cargarTodo();
   suscribir();
   clearInterval(tTick); clearInterval(tRespaldo);
-  tTick = setInterval(tick, 5000);
+  tTick = setInterval(render, 5000); // «en línea» depende del tiempo: re-evalúa filtros (render llama a tick)
   tRespaldo = setInterval(cargarTodo, 30000); // respaldo por si se pierde algún evento
 }
 
@@ -299,7 +339,12 @@ function tarjetaAprobado(d, el) {
     d.enabled
       ? botonOrden('Deshabilitar', 'disable', { peligro: true, requiereLinea: false, conf: ['Deshabilitar turnero', `¿Deshabilitar ${d.kiosk_id}? Mostrará «Fuera de servicio» a los pacientes.`] })
       : botonOrden('Habilitar', 'enable', { requiereLinea: false, conf: ['Habilitar turnero', `¿Habilitar ${d.kiosk_id}?`] }),
-    botonOrden('Reporte de fallas', 'error_report'));
+    botonOrden('Reporte de fallas', 'error_report'),
+    h('button', { class: 'btn peligro', type: 'button', onclick: async () => {
+      if (await confirmarConClave('Quitar del panel', `¿Quitar ${d.kiosk_id} del panel? Dejará de recibir órdenes y pasará a "Quitados". Lo puedes volver a agregar cuando quieras.`, 'Quitar')) {
+        cambiarEstado(dispositivos.get(d.id), 'revoked');
+      }
+    } }, 'Quitar del panel'));
 
   const reps = reportesDe(d.id).slice(0, 5);
   const listaRep = reps.length
@@ -332,12 +377,14 @@ function tarjetaPendiente(d) {
 
 function tarjetaRevocado(d) {
   return [
-    h('div', { class: 'cab' }, h('span', { class: 'id' }, d.kiosk_id), h('span', { class: 'chip mal' }, 'Revocado')),
+    h('div', { class: 'cab' }, h('span', { class: 'id' }, d.kiosk_id), h('span', { class: 'chip mal' }, 'Quitado')),
     h('p', { class: 'meta' }, [d.sede || 'Sin sede', d.platform].join(' · ')),
     h('div', { class: 'botones' },
-      h('button', { class: 'btn', type: 'button', onclick: () => cambiarEstado(dispositivos.get(d.id), 'approved') }, 'Reactivar'),
+      h('button', { class: 'btn', type: 'button', onclick: async () => {
+        if (await confirmarConClave('Volver a agregar', `¿Volver a agregar ${d.kiosk_id} al panel?`, 'Volver a agregar')) cambiarEstado(dispositivos.get(d.id), 'approved');
+      } }, 'Volver a agregar'),
       h('button', { class: 'btn peligro', type: 'button', onclick: async () => {
-        if (await confirmar('Eliminar dispositivo', `¿Eliminar ${d.kiosk_id} para siempre? Se libera el ID de kiosko y se borran sus órdenes y reportes.`, 'Eliminar')) eliminar(d);
+        if (await confirmarConClave('Eliminar dispositivo', `¿Eliminar ${d.kiosk_id} para siempre? Se libera el ID de kiosko y se borran sus órdenes y reportes.`, 'Eliminar')) eliminar(d);
       } }, 'Eliminar')),
   ];
 }
@@ -372,34 +419,90 @@ function firmaAprobado(d) {
     o && [o.id, estadoEfectivo(o), o.result], reportesDe(d.id).map((r) => r.id)]);
 }
 
-function actualizarSedes(todos) {
-  const sedes = [...new Set(todos.map((d) => d.sede).filter(Boolean))].sort();
+const PANTALLAS_PROBLEMA = ['error', 'recuperacion', 'configuracion_inicial', 'desconocido'];
+const ESTADOS_FILTRO = [
+  { id: 'todos', texto: 'Todos', f: () => true },
+  { id: 'en_linea', texto: 'En línea', f: (d) => enLinea(d) },
+  { id: 'desconectados', texto: 'Desconectados', f: (d) => !enLinea(d) },
+  { id: 'turnero', texto: 'En el turnero', f: (d) => enLinea(d) && d.screen === 'turnero' },
+  { id: 'menu', texto: 'En el menú', f: (d) => enLinea(d) && d.screen === 'menu' },
+  { id: 'problemas', texto: 'Con problemas', f: (d) => enLinea(d) && PANTALLAS_PROBLEMA.includes(d.screen) },
+  { id: 'deshabilitados', texto: 'Deshabilitados', f: (d) => !d.enabled },
+];
+
+// Los botones de estado se crean una vez; render solo actualiza texto y aria-pressed (no pierden el foco).
+const botonesEstado = new Map();
+for (const e of ESTADOS_FILTRO) {
+  const b = h('button', {
+    type: 'button', class: 'chip filtro-btn',
+    onclick: () => { filtro.estado = e.id; guardarFiltro(); render(); },
+  });
+  botonesEstado.set(e.id, b);
+  $('filtro-estado').append(b);
+}
+
+const sedeVale = (d) => (filtro.sede === '' ? true : filtro.sede === '__sin__' ? !d.sede : d.sede === filtro.sede);
+const busquedaVale = (d) => {
+  const q = filtro.q.trim().toLowerCase();
+  return !q || [d.kiosk_id, d.sede, d.info?.ip_local].some((v) => v && String(v).toLowerCase().includes(q));
+};
+
+let firmaSedes = null;
+function actualizarSedes(aprobados) {
+  const cuenta = new Map();
+  let sinSede = 0;
+  for (const d of aprobados) { if (d.sede) cuenta.set(d.sede, (cuenta.get(d.sede) || 0) + 1); else sinSede++; }
+  const sedes = [...cuenta.keys()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  const firma = JSON.stringify([aprobados.length, sinSede, sedes.map((s) => [s, cuenta.get(s)])]);
   const sel = $('filtro-sede');
-  const actual = sel.value;
-  if (JSON.stringify(sedes) === sel.dataset.sedes) return;
-  sel.dataset.sedes = JSON.stringify(sedes);
-  sel.replaceChildren(h('option', { value: '' }, 'Todas las sedes'), sedes.map((s) => h('option', { value: s }, s)));
-  sel.value = sedes.includes(actual) ? actual : '';
+  if (firma !== firmaSedes) {
+    firmaSedes = firma;
+    sel.replaceChildren(
+      h('option', { value: '' }, `Todas las sedes (${aprobados.length})`),
+      ...sedes.map((s) => h('option', { value: s }, `${s} (${cuenta.get(s)})`)),
+      sinSede ? h('option', { value: '__sin__' }, `Sin sede (${sinSede})`) : null,
+    );
+  }
+  // Si la sede elegida ya no existe se descarta, pero no antes de que carguen los datos.
+  const existe = filtro.sede === '' || (filtro.sede === '__sin__' ? sinSede > 0 : cuenta.has(filtro.sede));
+  if (aprobados.length && !existe) { filtro.sede = ''; guardarFiltro(); }
+  sel.value = filtro.sede;
 }
 
 function render() {
   const todos = [...dispositivos.values()].sort((a, b) => a.kiosk_id.localeCompare(b.kiosk_id));
-  actualizarSedes(todos);
-  const q = $('buscar').value.trim().toLowerCase();
-  const sede = $('filtro-sede').value;
-  const filtrar = (s) => todos.filter((d) => d.status === s && (!sede || d.sede === sede) && (!q || d.kiosk_id.toLowerCase().includes(q)));
+  const aprobados = todos.filter((d) => d.status === 'approved');
+  actualizarSedes(aprobados);
+
+  // Controles reflejan el estado actual
+  if ($('buscar').value !== filtro.q) $('buscar').value = filtro.q;
+  $('limpiar-filtros').hidden = !filtroActivo();
+
+  // Conteos por estado: sobre aprobados que pasan búsqueda + sede
+  const base = aprobados.filter((d) => busquedaVale(d) && sedeVale(d));
+  if (!botonesEstado.has(filtro.estado)) filtro.estado = 'todos';
+  for (const e of ESTADOS_FILTRO) {
+    const b = botonesEstado.get(e.id);
+    const txt = `${e.texto} (${base.filter(e.f).length})`;
+    if (b.textContent !== txt) b.textContent = txt;
+    b.setAttribute('aria-pressed', String(e.id === filtro.estado));
+  }
+  const pred = ESTADOS_FILTRO.find((e) => e.id === filtro.estado).f;
 
   const pend = todos.filter((d) => d.status === 'pending'); // los nuevos siempre se ven
-  const apro = filtrar('approved');
-  const revo = filtrar('revoked');
+  const apro = base.filter(pred);
+  const revo = todos.filter((d) => d.status === 'revoked' && busquedaVale(d) && sedeVale(d));
 
   $('sec-pendientes').hidden = !pend.length;
   $('n-pendientes').textContent = pend.length;
   document.title = (pend.length ? `(${pend.length}) ` : '') + 'Panel de turneros';
   sincronizar($('lista-pendientes'), pend, tarjetaPendiente, (d) => JSON.stringify([d.sede, d.platform, d.app_version]));
 
-  $('n-aprobados').textContent = apro.length;
+  const hayFiltro = filtroActivo();
+  $('n-aprobados').textContent = hayFiltro && aprobados.length > apro.length ? `${apro.length} de ${aprobados.length}` : apro.length;
   $('vacio-aprobados').hidden = apro.length > 0;
+  $('vacio-aprobados').textContent = hayFiltro && aprobados.length
+    ? 'No hay turneros que coincidan con los filtros.' : 'Todavía no hay turneros aprobados.';
   sincronizar($('lista-aprobados'), apro, tarjetaAprobado, firmaAprobado);
 
   $('sec-revocados').hidden = !revo.length;
@@ -424,8 +527,9 @@ function tick() {
   }
 }
 
-$('buscar').addEventListener('input', render);
-$('filtro-sede').addEventListener('change', render);
+$('buscar').addEventListener('input', (e) => { filtro.q = e.target.value; guardarFiltro(); render(); });
+$('filtro-sede').addEventListener('change', (e) => { filtro.sede = e.target.value; guardarFiltro(); render(); });
+$('limpiar-filtros').addEventListener('click', () => { Object.assign(filtro, FILTRO_DEF); guardarFiltro(); render(); });
 
 // ───────────── Arranque ─────────────
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

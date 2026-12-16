@@ -1,7 +1,7 @@
 {
   "name": "kioskbrowser",
   "productName": "KioskBrowser",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Navegador kiosko para el turnero (versión Ubuntu)",
   "main": "main/main.js",
   "homepage": "https://github.com/Sabbag-Rad/KioskBrowser",

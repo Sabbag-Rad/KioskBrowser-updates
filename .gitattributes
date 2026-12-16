@@ -1,0 +1,2 @@
+# Ubuntu: los scripts y archivos de linux/ deben tener finales LF también en Windows
+/linux/** text=auto eol=lf

@@ -242,6 +242,8 @@ class Kiosk {
     ses.webRequest.onErrorOccurred(filter, (d) => {
       // Sin red fallan todos los recursos a la vez: eso ya lo cuenta el aviso de conexión.
       if (d.resourceType === 'mainFrame' || d.webContentsId !== this.pageWc?.id || d.error === 'net::ERR_ABORTED') return;
+      // ERR_CACHE_MISS: Chromium probó solo la caché y luego descarga el recurso normalmente; no es una falla.
+      if (d.error === 'net::ERR_CACHE_MISS') return;
       if (conn.state() === conn.State.NO_NETWORK) return;
       let host = '';
       try { host = new URL(d.url).host; } catch { /* url rara */ }

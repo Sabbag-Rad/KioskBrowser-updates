@@ -492,7 +492,7 @@
         card(header('palette', 'Apariencia y comportamiento', 'Tema, orientación de la pantalla e indicadores de carga'),
           h('div', { class: 'field' }, h('span', { class: 'lbl' }, 'Tema'), h('div', { class: 'seg', role: 'group', 'aria-label': 'Tema' }, themeBtns)),
           h('div', { class: 'field' }, h('label', { for: 'orientation' }, 'Orientación de la pantalla'), orient,
-            h('div', { class: 'hint' }, 'Se aplica con xrandr a la pantalla principal, al iniciar y al cambiar este ajuste')),
+            h('div', { class: 'hint' }, 'Se aplica a la pantalla principal al iniciar. En el kiosko, al guardar un giro nuevo la app se reinicia sola (unos 3 s) para aplicarlo')),
           h('div', { class: 'field' }, h('label', { for: 'zoom' }, 'Zoom de la página'), zoomSel,
             h('div', { class: 'hint' }, 'Tamaño del turnero en pantalla. Se aplica al guardar')),
           h('div', { class: 'switch field' }, h('div', null, h('div', { class: 'lbl' }, 'Barra de progreso'),

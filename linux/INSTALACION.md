@@ -71,15 +71,15 @@ Inicia sesión con el usuario administrador y abre una Terminal con **Ctrl + Alt
    sha256sum kioskbrowser_*.deb
    ```
 
-   Compara el resultado con la suma publicada junto al paquete. Las de la versión 1.0.1 son:
+   Compara el resultado con la suma publicada junto al paquete. Las de la versión 1.0.2 son:
 
-   - amd64: `119b92ab4463ebe02041988407ba08d037030cbedffe2c01d9a4c0496952eb34`
-   - arm64: `7072b16d4695833e207f4df0ef4d1a2c16c6f40a8bcc4cb00e9eb5a055655e3b`
+   - amd64: `6d60ca8c9e80e494cfd3264092b24c415bb20bb8c115c1db7ee4b0169d8da157`
+   - arm64: `a4d5e34dc2a2e2488cdc3acc8b8cca17e015d70ea74e20370797bfda4fbd3052`
 
 3. Instala el paquete. Escribe `./` delante del nombre del archivo; sin él, `apt` busca el paquete en internet:
 
    ```
-   sudo apt install ./kioskbrowser_1.0.1_amd64.deb
+   sudo apt install ./kioskbrowser_1.0.2_amd64.deb
    ```
 
    `apt` instala solo las bibliotecas que faltan. El paquete deja:

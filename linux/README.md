@@ -16,7 +16,7 @@ Versión para Ubuntu del navegador kiosko del turnero. Muestra una sola web a pa
 2. Instálalo (resuelve solo sus dependencias):
 
    ```
-   sudo apt install ./kioskbrowser_1.0.1_<arq>.deb
+   sudo apt install ./kioskbrowser_1.0.2_<arq>.deb
    ```
 
 3. Prepara el kiosko (una sola vez). Crea el usuario `kiosk`, activa su inicio de sesión automático y le asigna la sesión de KioskBrowser. Explica en pantalla cada cambio y guarda una copia de `/etc/gdm3/custom.conf`:

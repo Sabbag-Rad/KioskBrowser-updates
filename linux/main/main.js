@@ -7,7 +7,8 @@ const dns = require('node:dns');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { app, ipcMain, session, nativeTheme, clipboard, powerSaveBlocker, Menu } = require('electron');
+const { app, ipcMain, session, nativeTheme, clipboard, powerSaveBlocker, Menu, screen } = require('electron');
+const IN_KIOSK_SESSION = process.env.XDG_CURRENT_DESKTOP === 'KioskBrowser'; // lo fija system/session.sh
 
 const cfg = require('./config');
 const {
@@ -233,7 +234,12 @@ function registerIpc() {
     const orientationChanged = v.orientation !== config.get('orientation');
     if (!config.set(patch)) return { ok: false, errors: { general: 'No se pudo guardar la configuración en el disco' } };
     nativeTheme.themeSource = v.theme;
-    if (orientationChanged) applyOrientation(v.orientation);
+    if (orientationChanged && IN_KIOSK_SESSION) {
+      // Sin gestor de ventanas, una ventana a pantalla completa no se redimensiona al girar: se reinicia la app
+      // (la sesión la relanza en 2 s) y arranca ya girada.
+      log('STARTUP', 'WARNING', 'Orientación cambiada: se reinicia la app para aplicarla');
+      setTimeout(() => app.exit(0), 1500);
+    } else if (orientationChanged) applyOrientation(v.orientation);
     kiosk.applyZoom();
     kiosk.panelState.saved = true; // al volver al turnero se aplica (como RESULT_OK en Android)
     return { ok: true, pinIsDefault: config.pinIsDefault };
@@ -396,6 +402,9 @@ function registerIpc() {
       return { ok: true };
     } catch (e) {
       installing = false;
+      if (e.code === 'EACCES') {
+        return { error: 'Este usuario no puede instalar actualizaciones (no pertenece al grupo kioskbrowser). Ejecuta «sudo kioskbrowser-setup» y reinicia, o instala el .deb a mano.' };
+      }
       return { error: e.message };
     }
   });
@@ -486,7 +495,14 @@ async function main() {
   kiosk = new Kiosk({ config, log, root });
   registerIpc();
 
-  applyOrientation(config.get('orientation'));
+  // Girar ANTES de crear la ventana: sin gestor de ventanas no se redimensiona después.
+  // Se escucha el cambio de medidas antes de llamar a xrandr para no perder el evento.
+  // ponytail: si ya estaba girada no hay evento y se esperan los 2 s del límite; leer la rotación actual si molesta.
+  const settled = new Promise((resolve) => {
+    const t = setTimeout(resolve, 2000);
+    screen.once('display-metrics-changed', () => { clearTimeout(t); setTimeout(resolve, 300); });
+  });
+  if (await applyOrientation(config.get('orientation'))) await settled;
   try {
     kiosk.start();
   } catch (e) {

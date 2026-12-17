@@ -85,7 +85,7 @@ test('5. open_menu: heartbeat la entrega una sola vez y device_command_result la
   const h1 = await hb(a, 'menu');
   assert.equal(h1.status, 200, JSON.stringify(h1.body));
   assert.equal(h1.body.status, 'approved');
-  assert.deepEqual(h1.body.commands, [{ id: cmdMenu, type: 'open_menu' }]);
+  assert.deepEqual(h1.body.commands, [{ id: cmdMenu, type: 'open_menu', payload: null }]);
   const h2 = await hb(a);
   assert.deepEqual(h2.body.commands, []);
   let st = await adminGet(`commands?id=eq.${cmdMenu}&select=status,delivered_at`);
@@ -131,7 +131,7 @@ test('8. error_report + device_upload_report crea el reporte y el admin lo lee',
   const c = await http('/rest/v1/commands', { method: 'POST', token: admin.access_token, body: { device_id: devA, type: 'error_report' }, headers: rep });
   cmdRep = c.body[0].id;
   const h = await hb(a);
-  assert.deepEqual(h.body.commands, [{ id: cmdRep, type: 'error_report' }]);
+  assert.deepEqual(h.body.commands, [{ id: cmdRep, type: 'error_report', payload: null }]);
   const up = await rpc('device_upload_report', { p_command_id: cmdRep, p_content: 'línea 1\nlínea 2' }, a.access_token);
   assert.equal(up.status, 204, JSON.stringify(up.body));
   await rpc('device_command_result', { p_id: cmdRep, p_ok: true, p_result: 'enviado' }, a.access_token);
@@ -169,4 +169,30 @@ test('10. un usuario autenticado que no es admin no ve nada', async () => {
   const up = await http(`/rest/v1/devices?id=eq.${devA}`, { method: 'PATCH', token: s.body.access_token, body: { status: 'revoked' }, headers: rep });
   assert.ok(sinAcceso(up));
   await http(`/auth/v1/admin/users/${s.body.user.id}`, { method: 'DELETE', key: (await import('./lib.mjs')).config().service, token: (await import('./lib.mjs')).config().service });
+});
+
+test('11. set_config: p_config se guarda, payload llega al turnero y se borra con el resultado', async () => {
+  // heartbeat sin p_config sigue funcionando y no borra la config
+  assert.equal((await hb(a)).status, 200);
+  const conf = { zoom: 125, sede: 'Norte', pinIsDefault: true };
+  const h = await rpc('device_heartbeat', { p_screen: 'turnero', p_info: {}, p_config: conf }, a.access_token);
+  assert.equal(h.status, 200, JSON.stringify(h.body));
+  assert.deepEqual((await adminGet(`devices?id=eq.${devA}&select=config`)).body[0].config, conf);
+  assert.equal((await hb(a)).status, 200);
+  assert.deepEqual((await adminGet(`devices?id=eq.${devA}&select=config`)).body[0].config, conf);
+  // el admin no puede escribir config
+  const up = await http(`/rest/v1/devices?id=eq.${devA}`, { method: 'PATCH', token: admin.access_token, body: { config: { zoom: 1 } }, headers: rep });
+  assert.ok(up.status >= 400, 'config no debe poder cambiarse');
+  // el admin inserta set_config con payload y el turnero lo recibe
+  const payload = { zoom: 150, pin: '4321' };
+  const c = await http('/rest/v1/commands', { method: 'POST', token: admin.access_token, body: { device_id: devA, type: 'set_config', payload }, headers: rep });
+  assert.equal(c.status, 201, JSON.stringify(c.body));
+  const id = c.body[0].id;
+  const h2 = await hb(a);
+  assert.deepEqual(h2.body.commands, [{ id, type: 'set_config', payload }]);
+  // tras el resultado el payload queda null
+  await rpc('device_command_result', { p_id: id, p_ok: true, p_result: 'configuración aplicada' }, a.access_token);
+  const st = await adminGet(`commands?id=eq.${id}&select=status,payload`);
+  assert.equal(st.body[0].status, 'done');
+  assert.equal(st.body[0].payload, null);
 });

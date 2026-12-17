@@ -16,7 +16,7 @@ const PANTALLAS = {
 };
 const TIPOS = {
   open_menu: 'Abrir menú', back_to_kiosk: 'Volver al turnero', reload: 'Recargar', restart: 'Reiniciar app',
-  enable: 'Habilitar', disable: 'Deshabilitar', error_report: 'Reporte de fallas',
+  enable: 'Habilitar', disable: 'Deshabilitar', error_report: 'Reporte de fallas', set_config: 'Configurar',
 };
 const ESTADOS = { pending: 'Enviada', delivered: 'Entregada', done: 'Hecha', failed: 'Falló', expired: 'Caducó' };
 
@@ -234,12 +234,13 @@ function detenerPanel() {
 }
 
 // ───────────── Acciones ─────────────
-async function enviar(d, tipo) {
-  const { data, error } = await sb.from('commands').insert({ device_id: d.id, type: tipo })
+async function enviar(d, tipo, payload) {
+  const { data, error } = await sb.from('commands').insert({ device_id: d.id, type: tipo, ...(payload ? { payload } : {}) })
     .select('id,device_id,type,status,created_at,result').single();
   if (error) { aviso('No se pudo enviar la orden: ' + error.message); return; }
   if (!ordenes.some((o) => o.id === data.id)) ordenes = [data, ...ordenes];
   render();
+  return true;
 }
 
 async function cambiarEstado(d, status) {
@@ -277,6 +278,57 @@ $('reporte-descargar').addEventListener('click', () => {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+// ───────────── Configurar (orden set_config) ─────────────
+const CFG_TEXTOS = ['targetUrl', 'sede', 'deviceId', 'customParams', 'settingsKey', 'exitKey'];
+const CFG_OPCIONES = {
+  zoom: [100, 110, 125, 150, 175, 200].map((z) => [z, `${z} %`]),
+  orientation: [['keep', 'Mantener la del sistema (no girar)'], ['normal', 'Sin girar (posición original de la pantalla)'],
+    ['left', 'Girada 90° a la izquierda'], ['right', 'Girada 90° a la derecha'], ['inverted', 'Girada 180° (invertida)']],
+  theme: [['system', 'Sistema'], ['light', 'Claro'], ['dark', 'Oscuro']],
+};
+for (const [k, ops] of Object.entries(CFG_OPCIONES)) $('cfg-' + k).append(...ops.map(([v, t]) => h('option', { value: String(v) }, t)));
+let cfgDev = null;
+
+function abrirConfig(d) {
+  cfgDev = d;
+  const c = d.config || {};
+  $('config-titulo').textContent = `Configurar ${d.kiosk_id}`;
+  for (const k of CFG_TEXTOS) $('cfg-' + k).value = c[k] ?? '';
+  for (const k of Object.keys(CFG_OPCIONES)) $('cfg-' + k).value = String(c[k] ?? '');
+  $('cfg-showProgress').checked = c.showProgress === true;
+  $('cfg-qaMode').checked = c.qaMode === true;
+  $('cfg-pin').value = ''; $('cfg-pinConfirm').value = '';
+  $('cfg-pin-ayuda').textContent = c.pinIsDefault ? 'Hoy usa el PIN por defecto: cámbialo. Vacío = no cambiar.' : 'Vacío = conservar el actual.';
+  $('cfg-error').hidden = true;
+  $('dlg-config').showModal();
+}
+
+$('form-config').addEventListener('submit', async (ev) => {
+  if (ev.submitter?.value !== 'si') { $('cfg-pin').value = ''; $('cfg-pinConfirm').value = ''; return; } // Cancelar
+  ev.preventDefault();
+  const dlg = $('dlg-config'), err = $('cfg-error'), d = cfgDev, c = d.config || {};
+  const falla = (t) => { err.textContent = t; err.hidden = false; };
+  const pin = $('cfg-pin').value.trim();
+  if (pin !== $('cfg-pinConfirm').value.trim()) return falla('Los dos PIN no coinciden');
+  if ($('cfg-settingsKey').value.trim() === $('cfg-exitKey').value.trim()) return falla('Las teclas de salir y de ajustes deben ser distintas');
+  // Solo viajan los campos que cambian respecto a lo que informa el turnero.
+  const payload = {};
+  for (const k of CFG_TEXTOS) { const v = $('cfg-' + k).value.trim(); if (v !== String(c[k] ?? '').trim()) payload[k] = v; }
+  const zoom = Number($('cfg-zoom').value);
+  if (zoom !== Number(c.zoom)) payload.zoom = zoom;
+  for (const k of ['orientation', 'theme']) if ($('cfg-' + k).value !== c[k]) payload[k] = $('cfg-' + k).value;
+  for (const k of ['showProgress', 'qaMode']) if ($('cfg-' + k).checked !== (c[k] === true)) payload[k] = $('cfg-' + k).checked;
+  if (pin) payload.pin = pin;
+  if (!Object.keys(payload).length) return falla('No hay cambios');
+  err.hidden = true;
+  if ((pin || 'qaMode' in payload) && !(await confirmarConClave('Confirmar cambios', 'Cambiar el PIN o el modo mantenimiento requiere tu contraseña de administrador.', 'Aplicar'))) return;
+  dlg.close();
+  $('cfg-pin').value = ''; $('cfg-pinConfirm').value = '';
+  if (await enviar(dispositivos.get(d.id) ?? d, 'set_config', payload)) {
+    aviso('Configuración enviada' + ('orientation' in payload ? '. La app se reiniciará para girar la pantalla' : ''));
+  }
 });
 
 // ───────────── Tarjetas ─────────────
@@ -340,6 +392,12 @@ function tarjetaAprobado(d, el) {
       ? botonOrden('Deshabilitar', 'disable', { peligro: true, requiereLinea: false, conf: ['Deshabilitar turnero', `¿Deshabilitar ${d.kiosk_id}? Mostrará «Fuera de servicio» a los pacientes.`] })
       : botonOrden('Habilitar', 'enable', { requiereLinea: false, conf: ['Habilitar turnero', `¿Habilitar ${d.kiosk_id}?`] }),
     botonOrden('Reporte de fallas', 'error_report'),
+    d.platform === 'ubuntu' ? h('button', {
+      class: 'btn', type: 'button', 'data-linea': Object.keys(d.config || {}).length ? '1' : null,
+      disabled: !Object.keys(d.config || {}).length,
+      title: Object.keys(d.config || {}).length ? null : 'Requiere KioskBrowser 1.0.5 o posterior',
+      onclick: () => abrirConfig(el._dev),
+    }, 'Configurar') : null,
     h('button', { class: 'btn peligro', type: 'button', onclick: async () => {
       if (await confirmarConClave('Quitar del panel', `¿Quitar ${d.kiosk_id} del panel? Dejará de recibir órdenes y pasará a "Quitados". Lo puedes volver a agregar cuando quieras.`, 'Quitar')) {
         cambiarEstado(dispositivos.get(d.id), 'revoked');
@@ -415,7 +473,7 @@ function sincronizar(cont, items, contenido, firma) {
 function firmaAprobado(d) {
   const i = d.info || {};
   const o = ultimaOrden(d.id);
-  return JSON.stringify([d.enabled, d.screen, d.sede, d.app_version, d.platform, i.ip_local, i.last_error, i.errors_24h,
+  return JSON.stringify([d.config, d.enabled, d.screen, d.sede, d.app_version, d.platform, i.ip_local, i.last_error, i.errors_24h,
     o && [o.id, estadoEfectivo(o), o.result], reportesDe(d.id).map((r) => r.id)]);
 }
 

@@ -54,7 +54,7 @@ class RemoteAgent {
    * @param {object} d
    *  config {get,set}; kiosk (Kiosk o falso); log(category, level, msg); dir (userData);
    *  url, anonKey; fetch; setTimeout/clearTimeout/now; errorsLoad() → errores (el más reciente primero);
-   *  buildReport() → Promise<string>; restart(); netState() → {name}; deviceInfo {version, os, model}; startedAt
+   *  buildReport() → Promise<string>; restart(); applySettings(a, {fromRemote}); currentConfig(); netState() → {name}; deviceInfo {version, os, model}; startedAt
    */
   constructor(d) {
     this.d = d;
@@ -233,7 +233,7 @@ class RemoteAgent {
   async heartbeat() {
     let r;
     try {
-      r = await this.rpc('device_heartbeat', { p_screen: this.screen(), p_info: this.info() });
+      r = await this.rpc('device_heartbeat', { p_screen: this.screen(), p_info: this.info(), p_config: this.d.currentConfig?.() ?? null });
     } catch (e) {
       if (e.code === 'NO_REGISTRADO') this.registered = false;
       throw e;
@@ -251,7 +251,7 @@ class RemoteAgent {
     } catch (e) { this.recordError(e); }
   }
 
-  async runCommand({ id, type }) {
+  async runCommand({ id, type, payload }) {
     const k = this.d.kiosk;
     let ok = true;
     let text = '';
@@ -273,6 +273,16 @@ class RemoteAgent {
           await this.sendResult(id, true, 'reiniciando');
           this.d.restart();
           return;
+        case 'set_config': {
+          if (k.isSetup?.()) { ok = false; text = 'configuración inicial pendiente'; break; }
+          // El payload puede llevar el PIN: no se registra ni se incluye en errores.
+          const { pinIsDefault, ...actual } = this.d.currentConfig();
+          const p = payload && typeof payload === 'object' ? payload : {};
+          const r = await this.d.applySettings({ ...actual, ...p, pinConfirm: p.pin }, { fromRemote: true });
+          if (r.ok) text = 'configuración aplicada';
+          else { ok = false; text = Object.values(r.errors ?? {}).join('; ') || 'configuración no válida'; }
+          break;
+        }
         case 'error_report': {
           const content = await this.d.buildReport();
           await this.rpc('device_upload_report', { p_command_id: id, p_content: content.slice(0, 300_000) });

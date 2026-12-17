@@ -1,6 +1,6 @@
 // Service worker mínimo: permite instalar la PWA. Solo cachea archivos propios (mismo origen);
 // jamás intercepta las peticiones a Supabase (otro origen), así que nunca se cachea nada de la base.
-const CACHE = 'turneros-admin-v3';
+const CACHE = 'turneros-admin-v4';
 const ARCHIVOS = ['./', 'index.html', 'app.js', 'styles.css', 'config.js', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'vendor/supabase.js'];
 

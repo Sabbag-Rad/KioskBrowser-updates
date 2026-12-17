@@ -187,6 +187,43 @@ async function buildReportText() {
   return D.toTxt(await makeReport((e) => e.time >= dayAgo), new Set(D.SECTION_KEYS));
 }
 
+/** Valida y aplica los ajustes (panel local o remoto). `fromRemote`: sin menú abierto, se aplica al momento. */
+async function applySettings(a, { fromRemote = false } = {}) {
+  const r = cfg.validateSettings(a);
+  if (!r.ok) return { ok: false, errors: r.errors };
+  const v = r.value;
+  const patch = {
+    targetUrl: v.targetUrl, sede: v.sede, deviceId: v.deviceId, customParams: v.customParams, settingsKey: v.settingsKey,
+    exitKey: v.exitKey, showProgress: v.showProgress, orientation: v.orientation, theme: v.theme, zoom: v.zoom,
+  };
+  if (v.pin) patch.pinRecord = await cfg.hashPin(v.pin);
+  const orientationChanged = v.orientation !== config.get('orientation');
+  if (!config.set(patch)) return { ok: false, errors: { general: 'No se pudo guardar la configuración en el disco' } };
+  nativeTheme.themeSource = v.theme;
+  if (orientationChanged && IN_KIOSK_SESSION) {
+    // Sin gestor de ventanas, una ventana a pantalla completa no se redimensiona al girar: se reinicia la app
+    // (la sesión la relanza en 2 s) y arranca ya girada.
+    log('STARTUP', 'WARNING', 'Orientación cambiada: se reinicia la app para aplicarla');
+    setTimeout(() => app.exit(0), 1500);
+  } else if (orientationChanged) applyOrientation(v.orientation);
+  kiosk.applyZoom();
+  remote?.onConfigChanged();
+  if (typeof a?.qaMode === 'boolean' && fromRemote) config.set({ qaMode: a.qaMode }); // modo mantenimiento (solo remoto)
+  if (kiosk.panelWc || !fromRemote) kiosk.panelState.saved = true; // al volver al turnero se aplica (como RESULT_OK en Android)
+  else kiosk.onSettingsApplied();
+  return { ok: true, pinIsDefault: config.pinIsDefault };
+}
+
+/** Config actual que se informa al panel remoto. NUNCA incluye el PIN (pinRecord). */
+function currentConfig() {
+  const g = (k) => config.get(k);
+  return {
+    targetUrl: g('targetUrl'), sede: g('sede'), deviceId: g('deviceId'), customParams: g('customParams'),
+    settingsKey: g('settingsKey'), exitKey: g('exitKey'), showProgress: g('showProgress'),
+    orientation: g('orientation'), theme: g('theme'), zoom: g('zoom'), qaMode: g('qaMode'), pinIsDefault: config.pinIsDefault,
+  };
+}
+
 function registerIpc() {
   // --- panel: contexto, PIN y navegación
   register('panel:context', () => ({
@@ -240,29 +277,7 @@ function registerIpc() {
     if (!url) return { url: null };
     return { url: cfg.buildUrl(url, cfg.buildParams(isStr(a.sede, 200) ? a.sede : '', isStr(a.deviceId, 200) ? a.deviceId : '', isStr(a.customParams, 4000) ? a.customParams : '')) };
   });
-  register('settings:save', async (a) => {
-    const r = cfg.validateSettings(a);
-    if (!r.ok) return { ok: false, errors: r.errors };
-    const v = r.value;
-    const patch = {
-      targetUrl: v.targetUrl, sede: v.sede, deviceId: v.deviceId, customParams: v.customParams, settingsKey: v.settingsKey,
-      exitKey: v.exitKey, showProgress: v.showProgress, orientation: v.orientation, theme: v.theme, zoom: v.zoom,
-    };
-    if (v.pin) patch.pinRecord = await cfg.hashPin(v.pin);
-    const orientationChanged = v.orientation !== config.get('orientation');
-    if (!config.set(patch)) return { ok: false, errors: { general: 'No se pudo guardar la configuración en el disco' } };
-    nativeTheme.themeSource = v.theme;
-    if (orientationChanged && IN_KIOSK_SESSION) {
-      // Sin gestor de ventanas, una ventana a pantalla completa no se redimensiona al girar: se reinicia la app
-      // (la sesión la relanza en 2 s) y arranca ya girada.
-      log('STARTUP', 'WARNING', 'Orientación cambiada: se reinicia la app para aplicarla');
-      setTimeout(() => app.exit(0), 1500);
-    } else if (orientationChanged) applyOrientation(v.orientation);
-    kiosk.applyZoom();
-    remote?.onConfigChanged();
-    kiosk.panelState.saved = true; // al volver al turnero se aplica (como RESULT_OK en Android)
-    return { ok: true, pinIsDefault: config.pinIsDefault };
-  });
+  register('settings:save', (a) => applySettings(a));
   register('settings:theme', ({ theme }) => {
     if (!cfg.THEMES.includes(theme)) return { ok: false };
     config.set({ theme });
@@ -542,6 +557,7 @@ async function main() {
     errorsLoad: () => errors.load(), buildReport: buildReportText, netState: () => conn.state(),
     deviceInfo: { version: app.getVersion(), os: osName(), model: deviceName },
     restart: () => { if (!IN_KIOSK_SESSION) app.relaunch(); app.exit(0); },
+    applySettings, currentConfig,
   });
   remote.start();
 

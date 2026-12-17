@@ -31,8 +31,12 @@ main { padding: 0 1rem 3rem; }
 details { margin-top: 1.4rem; }
 summary { font-size: 1.1rem; font-weight: 600; cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: .5rem; }
 
-input, select { font: inherit; min-height: 44px; padding: .4rem .7rem; border: 1px solid var(--borde); border-radius: 10px;
+input, select, textarea { font: inherit; min-height: 44px; padding: .4rem .7rem; border: 1px solid var(--borde); border-radius: 10px;
   background: var(--tarjeta); color: var(--texto); }
+label.check { display: flex; align-items: center; gap: .5rem; }
+label.check input { min-height: 0; width: 1.2rem; height: 1.2rem; }
+dialog form input:not([type=checkbox]), dialog form select, dialog form textarea { width: 100%; }
+dialog form { max-height: 80vh; overflow: auto; }
 label { display: block; font-weight: 600; margin: .8rem 0 .25rem; }
 
 .btn { font: inherit; font-weight: 600; min-height: 44px; padding: .4rem 1rem; border-radius: 10px; cursor: pointer;

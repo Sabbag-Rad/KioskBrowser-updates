@@ -381,3 +381,42 @@ test('pending sigue enviando latidos y se muestra como pendiente', async () => {
   assert.equal(s.agent.status().state, 'pendiente');
   assert.equal(s.pending()[0].ms, 5000);
 });
+
+test('set_config aplica con lo actual completado, pin con confirmación, y responde ok', async () => {
+  const llamadas = [];
+  const deps = {
+    currentConfig: () => ({ targetUrl: 'https://t.test', zoom: 100, qaMode: false, pinIsDefault: true }),
+    applySettings: async (a, o) => { llamadas.push([a, o]); return { ok: true }; },
+  };
+  const s = withCommands([{ id: 3, type: 'set_config', payload: { zoom: 125, pin: '9876' } }], { deps });
+  s.agent.start();
+  await s.step();
+  assert.deepEqual(llamadas, [[{ targetUrl: 'https://t.test', zoom: 125, qaMode: false, pin: '9876', pinConfirm: '9876' }, { fromRemote: true }]]);
+  assert.deepEqual(results(s)[0], { p_id: 3, p_ok: true, p_result: 'configuración aplicada' });
+});
+
+test('set_config: error de validación → failed con el texto; en configuración inicial falla', async () => {
+  const deps = {
+    currentConfig: () => ({}),
+    applySettings: async () => ({ ok: false, errors: { zoom: 'Zoom no válido', keys: 'Tecla mala' } }),
+  };
+  const a = withCommands([{ id: 1, type: 'set_config', payload: { zoom: 1 } }], { deps });
+  a.agent.start();
+  await a.step();
+  assert.deepEqual(results(a)[0], { p_id: 1, p_ok: false, p_result: 'Zoom no válido; Tecla mala' });
+  const b = withCommands([{ id: 1, type: 'set_config', payload: {} }], { deps, kiosk: { ov: { mode: 'setup' } } });
+  b.agent.start();
+  await b.step();
+  assert.deepEqual(results(b)[0], { p_id: 1, p_ok: false, p_result: 'configuración inicial pendiente' });
+});
+
+test('p_config va en el heartbeat y el payload (PIN) no aparece en los registros', async () => {
+  const deps = { currentConfig: () => ({ zoom: 100 }), applySettings: async () => { throw new Error('fallo interno'); } };
+  const s = withCommands([{ id: 4, type: 'set_config', payload: { pin: 'PIN-SECRETO' } }], { deps });
+  s.agent.start();
+  await s.step();
+  assert.deepEqual(s.fetch.route(RPC('device_heartbeat'))[0].body.p_config, { zoom: 100 });
+  assert.equal(results(s)[0].p_ok, false);
+  assert.ok(!JSON.stringify(s.logs).includes('PIN-SECRETO'));
+  assert.ok(!JSON.stringify(results(s)).includes('PIN-SECRETO'));
+});

@@ -1,5 +1,4 @@
-Novedades de la versión 1.0.4 para Ubuntu:
+Novedades de la versión 1.0.5 para Ubuntu:
 
-- El menú (panel de F2) se abre dentro de la misma pantalla del turnero, no en una ventana aparte.
-- Al volver del menú con una URL, sede o ID nuevos, el turnero se recarga solo, sin preguntar.
-- Un turnero quitado del panel de administración sigue informando su estado (cada minuto) y, si lo vuelven a agregar, retoma las órdenes sin reiniciar la app.
+- Configuración remota: desde el panel de turneros se puede ver y cambiar toda la configuración del equipo (URL, sede, ID de kiosko, parámetros, zoom, orientación, tema, teclas, barra de progreso, modo mantenimiento y PIN). El turnero la aplica al momento con las mismas validaciones del menú.
+- El turnero informa su configuración actual al panel (nunca el PIN).

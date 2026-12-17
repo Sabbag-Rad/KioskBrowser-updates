@@ -89,6 +89,46 @@
     </form>
   </dialog>
 
+  <dialog id="dlg-config" aria-labelledby="config-titulo">
+    <form id="form-config" method="dialog">
+      <h2 id="config-titulo">Configurar</h2>
+      <label for="cfg-targetUrl">URL del turnero</label>
+      <input id="cfg-targetUrl" type="url" required maxlength="2000">
+      <label for="cfg-sede">Sede</label>
+      <input id="cfg-sede" type="text" maxlength="80">
+      <label for="cfg-deviceId">ID de kiosko (obligatorio)</label>
+      <input id="cfg-deviceId" type="text" required maxlength="40" pattern="^[A-Za-z0-9._-]{1,40}$">
+      <p class="meta">Letras, números, punto, guion o guion bajo (máx. 40). Cambiarlo cambia cómo aparece en este panel.</p>
+      <label for="cfg-customParams">Parámetros adicionales</label>
+      <textarea id="cfg-customParams" rows="3" maxlength="4000"></textarea>
+      <p class="meta">Una pareja clave=valor por línea.</p>
+      <label for="cfg-zoom">Zoom de la página</label>
+      <select id="cfg-zoom"></select>
+      <label for="cfg-orientation">Orientación de la pantalla</label>
+      <select id="cfg-orientation"></select>
+      <p class="meta">Cambiar la orientación reinicia la app del turnero.</p>
+      <label for="cfg-theme">Tema</label>
+      <select id="cfg-theme"></select>
+      <label for="cfg-settingsKey">Tecla para abrir el panel (pide PIN)</label>
+      <input id="cfg-settingsKey" type="text" required maxlength="40" placeholder="F2">
+      <label for="cfg-exitKey">Tecla de salida (inicio del panel)</label>
+      <input id="cfg-exitKey" type="text" required maxlength="40" placeholder="F12">
+      <label class="check"><input id="cfg-showProgress" type="checkbox"> Mostrar barra de progreso</label>
+      <label class="check"><input id="cfg-qaMode" type="checkbox"> Modo mantenimiento</label>
+      <p class="meta">Con el modo mantenimiento activo el menú se abre sin PIN. Desactívalo antes de entregar el equipo.</p>
+      <label for="cfg-pin">PIN nuevo</label>
+      <input id="cfg-pin" type="password" autocomplete="new-password" maxlength="64">
+      <label for="cfg-pinConfirm">Repite el PIN nuevo</label>
+      <input id="cfg-pinConfirm" type="password" autocomplete="new-password" maxlength="64">
+      <p id="cfg-pin-ayuda" class="meta"></p>
+      <p id="cfg-error" class="error" role="alert" hidden></p>
+      <div class="acciones">
+        <button class="btn" value="no" type="submit" formnovalidate>Cancelar</button>
+        <button id="cfg-ok" class="btn primario" value="si" type="submit">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="dlg-reporte"aria-labelledby="reporte-titulo">
     <h2 id="reporte-titulo">Reporte</h2>
     <pre id="reporte-texto" tabindex="0"></pre>

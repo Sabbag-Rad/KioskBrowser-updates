@@ -6,7 +6,7 @@
   <!-- CSP: si cambias supabaseUrl en config.js, cambia también connect-src (https y wss del proyecto). -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://uepydhzndrtbsrogiwuj.supabase.co wss://uepydhzndrtbsrogiwuj.supabase.co http://127.0.0.1:54321 ws://127.0.0.1:54321; img-src 'self' data:; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#1d4ed8">
+  <meta name="theme-color" content="#0B3D91">
   <title>Panel de turneros</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png" type="image/png">
@@ -16,51 +16,176 @@
 <body>
   <!-- Inicio de sesión -->
   <main id="vista-login" class="login" hidden>
-    <form id="form-login" class="tarjeta">
-      <h1>Panel de turneros</h1>
-      <label for="email">Correo</label>
-      <input id="email" type="email" autocomplete="username" required>
-      <label for="clave">Contraseña</label>
-      <input id="clave" type="password" autocomplete="current-password" required>
-      <p id="login-error" class="error" role="alert" hidden></p>
-      <button type="submit" class="btn primario">Entrar</button>
-    </form>
+    <section class="login-marca">
+      <div class="marca-logo"><img src="icon-192.png" alt="" width="40" height="40"><span>Sabbag · Turneros</span></div>
+      <div class="marca-texto">
+        <h1>Todos tus turneros, en vivo</h1>
+        <p>Estado, acciones y configuración desde un solo lugar.</p>
+      </div>
+      <div class="marca-forma" aria-hidden="true"></div>
+    </section>
+    <section class="login-lado">
+      <form id="form-login" class="login-tarjeta">
+        <h2>Iniciar sesión</h2>
+        <p class="meta">Entra con tu cuenta de administrador.</p>
+        <label for="email">Correo</label>
+        <input id="email" type="email" autocomplete="username" required>
+        <label for="clave">Contraseña</label>
+        <div class="campo-clave">
+          <input id="clave" type="password" autocomplete="current-password" required>
+          <button id="btn-ver-clave" class="btn-ico" type="button" aria-label="Mostrar contraseña" aria-pressed="false"></button>
+        </div>
+        <p id="login-error" class="error" role="alert" hidden></p>
+        <button id="btn-entrar" type="submit" class="btn primario grande">Entrar</button>
+      </form>
+    </section>
   </main>
 
   <!-- Panel -->
-  <div id="vista-panel" hidden>
-    <header class="barra">
-      <h1>Turneros</h1>
-      <span id="estado-conexion" class="chip" role="status">Conectando…</span>
-      <button id="btn-salir" class="btn" type="button">Cerrar sesión</button>
-    </header>
+  <div id="vista-panel" class="app" hidden>
+    <nav id="menu" class="menu" aria-label="Principal">
+      <div class="menu-marca"><img src="icon-192.png" alt="" width="32" height="32"><span>Sabbag · Turneros</span></div>
+      <ul class="menu-lista">
+        <li><a class="nav-item" href="#/resumen" data-nav="resumen"><span class="nav-ico" data-ico="resumen"></span><span class="nav-txt">Resumen</span></a></li>
+        <li><a class="nav-item" href="#/turneros" data-nav="turneros"><span class="nav-ico" data-ico="turneros"></span><span class="nav-txt">Turneros</span></a></li>
+        <li><a class="nav-item" href="#/pendientes" data-nav="pendientes"><span class="nav-ico" data-ico="pendientes"></span><span class="nav-txt">Pendientes</span><span id="cnt-pendientes" class="contador aviso" hidden></span></a></li>
+        <li><a class="nav-item" href="#/quitados" data-nav="quitados"><span class="nav-ico" data-ico="quitados"></span><span class="nav-txt">Quitados</span><span id="cnt-quitados" class="contador" hidden></span></a></li>
+        <li><a class="nav-item" href="#/actividad" data-nav="actividad"><span class="nav-ico" data-ico="actividad"></span><span class="nav-txt">Actividad</span></a></li>
+      </ul>
+      <div class="menu-pie">
+        <p id="admin-email" class="menu-email"></p>
+        <button class="menu-btn js-tema" type="button"><span class="js-tema-ico"></span><span class="js-tema-txt">Tema</span></button>
+        <button class="menu-btn js-salir" type="button"><span data-ico="salir"></span><span>Cerrar sesión</span></button>
+      </div>
+    </nav>
 
-    <div class="filtros">
-      <label class="sr-only" for="buscar">Buscar por ID, sede o IP</label>
-      <input id="buscar" type="search" placeholder="Buscar por ID, sede o IP">
-      <label class="sr-only" for="filtro-sede">Filtrar por sede</label>
-      <select id="filtro-sede"><option value="">Todas las sedes</option></select>
-      <button id="limpiar-filtros" class="btn" type="button" hidden>Limpiar filtros</button>
-      <div id="filtro-estado" class="filtro-estado" role="group" aria-label="Filtrar por estado"></div>
+    <div class="principal">
+      <header class="topbar">
+        <h1 id="titulo-vista">Resumen</h1>
+        <div class="buscador">
+          <span data-ico="buscar"></span>
+          <input id="buscar" type="search" placeholder="Buscar turnero por ID, sede o IP" aria-label="Buscar turnero por ID, sede o IP">
+        </div>
+        <span id="estado-conexion" class="en-vivo" role="status">Conectando…</span>
+        <button class="btn-ico movil-solo js-tema" type="button" aria-label="Cambiar tema"></button>
+        <button class="btn-ico movil-solo js-salir" type="button" aria-label="Cerrar sesión" data-ico="salir"></button>
+      </header>
+
+      <main id="contenido">
+        <section id="v-resumen" class="vista" aria-label="Resumen"><div id="resumen-cont"></div></section>
+
+        <section id="v-turneros" class="vista" aria-label="Turneros">
+          <div class="filtros">
+            <div id="filtro-estado" class="filtro-estado" role="group" aria-label="Filtrar por estado"></div>
+            <div class="filtros-fila">
+              <label class="sr-only" for="filtro-sede">Filtrar por sede</label>
+              <select id="filtro-sede"><option value="">Todas las sedes</option></select>
+              <button id="limpiar-filtros" class="btn" type="button" hidden>Limpiar filtros</button>
+              <span id="turneros-cuenta" class="meta"></span>
+              <div class="conmutador" role="group" aria-label="Tipo de vista">
+                <button id="btn-vista-tabla" class="btn-ico" type="button" aria-label="Vista de tabla" aria-pressed="true" data-ico="tabla"></button>
+                <button id="btn-vista-tarjetas" class="btn-ico" type="button" aria-label="Vista de tarjetas" aria-pressed="false" data-ico="resumen"></button>
+              </div>
+            </div>
+          </div>
+          <div id="turneros-cont"></div>
+        </section>
+
+        <section id="v-pendientes" class="vista" aria-label="Pendientes"><div id="pendientes-cont"></div></section>
+        <section id="v-quitados" class="vista" aria-label="Quitados"><div id="quitados-cont"></div></section>
+
+        <section id="v-actividad" class="vista" aria-label="Actividad">
+          <div class="filtros-fila">
+            <label class="sr-only" for="act-dev">Filtrar por turnero</label>
+            <select id="act-dev"><option value="">Todos los turneros</option></select>
+            <label class="sr-only" for="act-tipo">Filtrar por tipo de orden</label>
+            <select id="act-tipo"><option value="">Todos los tipos</option></select>
+          </div>
+          <div id="actividad-cont"></div>
+        </section>
+      </main>
     </div>
 
-    <main>
-      <section id="sec-pendientes" hidden>
-        <h2>Nuevos dispositivos <span id="n-pendientes" class="chip aviso"></span></h2>
-        <div id="lista-pendientes" class="rejilla"></div>
-      </section>
-
-      <section>
-        <h2>Turneros <span id="n-aprobados" class="chip"></span></h2>
-        <div id="lista-aprobados" class="rejilla"></div>
-        <p id="vacio-aprobados" class="vacio" hidden>Todavía no hay turneros aprobados.</p>
-      </section>
-
-      <details id="sec-revocados" hidden>
-        <summary>Quitados del panel <span id="n-revocados" class="chip"></span></summary>
-        <div id="lista-revocados" class="rejilla"></div>
-      </details>
-    </main>
+    <!-- Ficha del turnero -->
+    <div id="ficha-fondo" class="ficha-fondo" hidden></div>
+    <aside id="ficha" class="ficha" aria-labelledby="ficha-id" hidden>
+      <header class="ficha-cab">
+        <button id="ficha-cerrar" class="btn-ico" type="button" aria-label="Cerrar ficha">
+          <span class="solo-escritorio" data-ico="cerrar"></span><span class="solo-movil" data-ico="atras"></span>
+        </button>
+        <div class="ficha-titulo">
+          <h2 id="ficha-id"></h2>
+          <p id="ficha-sub" class="meta"></p>
+        </div>
+        <div id="ficha-chips" class="chips"></div>
+      </header>
+      <div id="ficha-tabs" class="tabs" role="tablist" aria-label="Secciones del turnero">
+        <button id="tab-estado" class="tab" role="tab" type="button" data-tab="estado" aria-controls="tp-estado" aria-selected="true">Estado</button>
+        <button id="tab-acciones" class="tab" role="tab" type="button" data-tab="acciones" aria-controls="tp-acciones" aria-selected="false" tabindex="-1">Acciones</button>
+        <button id="tab-config" class="tab" role="tab" type="button" data-tab="config" aria-controls="tp-config" aria-selected="false" tabindex="-1">Configuración</button>
+        <button id="tab-reportes" class="tab" role="tab" type="button" data-tab="reportes" aria-controls="tp-reportes" aria-selected="false" tabindex="-1">Reportes</button>
+        <button id="tab-historial" class="tab" role="tab" type="button" data-tab="historial" aria-controls="tp-historial" aria-selected="false" tabindex="-1">Historial</button>
+      </div>
+      <div class="ficha-cuerpo">
+        <div id="tp-estado" class="tabpanel" role="tabpanel" aria-labelledby="tab-estado" tabindex="0"></div>
+        <div id="tp-acciones" class="tabpanel" role="tabpanel" aria-labelledby="tab-acciones" tabindex="0" hidden></div>
+        <div id="tp-config" class="tabpanel" role="tabpanel" aria-labelledby="tab-config" tabindex="0" hidden>
+          <p id="cfg-no-disp" class="nota aviso" hidden></p>
+          <form id="form-config" novalidate>
+            <fieldset id="cfg-campos" class="cfg-campos">
+              <section class="cfg-sec">
+                <h3>Página</h3>
+                <label for="cfg-targetUrl">URL del turnero</label>
+                <input id="cfg-targetUrl" type="url" required maxlength="2000">
+                <label for="cfg-customParams">Parámetros adicionales</label>
+                <textarea id="cfg-customParams" rows="3" maxlength="4000"></textarea>
+                <p class="meta">Una pareja clave=valor por línea.</p>
+                <label for="cfg-zoom">Zoom de la página</label>
+                <select id="cfg-zoom"></select>
+              </section>
+              <section class="cfg-sec">
+                <h3>Identificación</h3>
+                <label for="cfg-deviceId">ID de kiosko (obligatorio)</label>
+                <input id="cfg-deviceId" type="text" required maxlength="40" pattern="[A-Za-z0-9._\-]{1,40}">
+                <p class="meta">Letras, números, punto, guion o guion bajo (máx. 40). Cambiarlo cambia cómo aparece en este panel.</p>
+                <label for="cfg-sede">Sede</label>
+                <input id="cfg-sede" type="text" maxlength="80">
+              </section>
+              <section class="cfg-sec">
+                <h3>Pantalla</h3>
+                <label for="cfg-orientation">Orientación de la pantalla</label>
+                <select id="cfg-orientation"></select>
+                <p class="meta">Cambiar la orientación reinicia la app del turnero.</p>
+                <label for="cfg-theme">Tema</label>
+                <select id="cfg-theme"></select>
+                <label class="check"><input id="cfg-showProgress" type="checkbox"> Mostrar barra de progreso</label>
+              </section>
+              <section class="cfg-sec">
+                <h3>Seguridad</h3>
+                <label for="cfg-settingsKey">Tecla para abrir el panel (pide PIN)</label>
+                <input id="cfg-settingsKey" type="text" required maxlength="40" placeholder="F2">
+                <label for="cfg-exitKey">Tecla de salida (inicio del panel)</label>
+                <input id="cfg-exitKey" type="text" required maxlength="40" placeholder="F12">
+                <label for="cfg-pin">PIN nuevo</label>
+                <input id="cfg-pin" type="password" autocomplete="new-password" maxlength="64">
+                <label for="cfg-pinConfirm">Repite el PIN nuevo</label>
+                <input id="cfg-pinConfirm" type="password" autocomplete="new-password" maxlength="64">
+                <p id="cfg-pin-ayuda" class="meta"></p>
+                <label class="check"><input id="cfg-qaMode" type="checkbox"> Modo mantenimiento</label>
+                <p class="meta">Con el modo mantenimiento activo el menú se abre sin PIN. Desactívalo antes de entregar el equipo.</p>
+              </section>
+              <p id="cfg-error" class="error" role="alert" hidden></p>
+              <div class="acciones">
+                <button id="cfg-reset" class="btn" type="button">Restablecer</button>
+                <button id="cfg-ok" class="btn primario" type="submit">Guardar cambios</button>
+              </div>
+            </fieldset>
+          </form>
+        </div>
+        <div id="tp-reportes" class="tabpanel" role="tabpanel" aria-labelledby="tab-reportes" tabindex="0" hidden></div>
+        <div id="tp-historial" class="tabpanel" role="tabpanel" aria-labelledby="tab-historial" tabindex="0" hidden></div>
+      </div>
+    </aside>
   </div>
 
   <!-- Diálogos -->
@@ -89,47 +214,7 @@
     </form>
   </dialog>
 
-  <dialog id="dlg-config" aria-labelledby="config-titulo">
-    <form id="form-config" method="dialog">
-      <h2 id="config-titulo">Configurar</h2>
-      <label for="cfg-targetUrl">URL del turnero</label>
-      <input id="cfg-targetUrl" type="url" required maxlength="2000">
-      <label for="cfg-sede">Sede</label>
-      <input id="cfg-sede" type="text" maxlength="80">
-      <label for="cfg-deviceId">ID de kiosko (obligatorio)</label>
-      <input id="cfg-deviceId" type="text" required maxlength="40" pattern="^[A-Za-z0-9._-]{1,40}$">
-      <p class="meta">Letras, números, punto, guion o guion bajo (máx. 40). Cambiarlo cambia cómo aparece en este panel.</p>
-      <label for="cfg-customParams">Parámetros adicionales</label>
-      <textarea id="cfg-customParams" rows="3" maxlength="4000"></textarea>
-      <p class="meta">Una pareja clave=valor por línea.</p>
-      <label for="cfg-zoom">Zoom de la página</label>
-      <select id="cfg-zoom"></select>
-      <label for="cfg-orientation">Orientación de la pantalla</label>
-      <select id="cfg-orientation"></select>
-      <p class="meta">Cambiar la orientación reinicia la app del turnero.</p>
-      <label for="cfg-theme">Tema</label>
-      <select id="cfg-theme"></select>
-      <label for="cfg-settingsKey">Tecla para abrir el panel (pide PIN)</label>
-      <input id="cfg-settingsKey" type="text" required maxlength="40" placeholder="F2">
-      <label for="cfg-exitKey">Tecla de salida (inicio del panel)</label>
-      <input id="cfg-exitKey" type="text" required maxlength="40" placeholder="F12">
-      <label class="check"><input id="cfg-showProgress" type="checkbox"> Mostrar barra de progreso</label>
-      <label class="check"><input id="cfg-qaMode" type="checkbox"> Modo mantenimiento</label>
-      <p class="meta">Con el modo mantenimiento activo el menú se abre sin PIN. Desactívalo antes de entregar el equipo.</p>
-      <label for="cfg-pin">PIN nuevo</label>
-      <input id="cfg-pin" type="password" autocomplete="new-password" maxlength="64">
-      <label for="cfg-pinConfirm">Repite el PIN nuevo</label>
-      <input id="cfg-pinConfirm" type="password" autocomplete="new-password" maxlength="64">
-      <p id="cfg-pin-ayuda" class="meta"></p>
-      <p id="cfg-error" class="error" role="alert" hidden></p>
-      <div class="acciones">
-        <button class="btn" value="no" type="submit" formnovalidate>Cancelar</button>
-        <button id="cfg-ok" class="btn primario" value="si" type="submit">Guardar</button>
-      </div>
-    </form>
-  </dialog>
-
-  <dialog id="dlg-reporte"aria-labelledby="reporte-titulo">
+  <dialog id="dlg-reporte" aria-labelledby="reporte-titulo">
     <h2 id="reporte-titulo">Reporte</h2>
     <pre id="reporte-texto" tabindex="0"></pre>
     <div class="acciones">
@@ -139,7 +224,7 @@
     </div>
   </dialog>
 
-  <div id="aviso" class="aviso-flotante" role="status" aria-live="polite" hidden></div>
+  <div id="avisos" class="avisos" role="status" aria-live="polite"></div>
 
   <script src="config.js"></script>
   <script src="vendor/supabase.js"></script>

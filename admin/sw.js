@@ -1,11 +1,14 @@
 // Service worker mínimo: permite instalar la PWA. Solo cachea archivos propios (mismo origen);
 // jamás intercepta las peticiones a Supabase (otro origen), así que nunca se cachea nada de la base.
-const CACHE = 'turneros-admin-v4';
+const CACHE = 'turneros-admin-v5';
 const ARCHIVOS = ['./', 'index.html', 'app.js', 'styles.css', 'config.js', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'vendor/supabase.js'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARCHIVOS)).then(() => self.skipWaiting()));
+  // Cada archivo por separado: si falta alguno no se cae la instalación entera.
+  e.waitUntil(caches.open(CACHE)
+    .then((c) => Promise.allSettled(ARCHIVOS.map((a) => c.add(a))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {

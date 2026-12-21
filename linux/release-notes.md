@@ -1,4 +1,3 @@
-Novedades de la versión 1.0.5 para Ubuntu:
+Novedades de la versión 1.0.6 para Ubuntu:
 
-- Configuración remota: desde el panel de turneros se puede ver y cambiar toda la configuración del equipo (URL, sede, ID de kiosko, parámetros, zoom, orientación, tema, teclas, barra de progreso, modo mantenimiento y PIN). El turnero la aplica al momento con las mismas validaciones del menú.
-- El turnero informa su configuración actual al panel (nunca el PIN).
+- La orientación de la pantalla ahora gira también el toque de la pantalla táctil: al elegir una orientación (en el menú o desde el panel de turneros), el toque coincide con la imagen sin ejecutar ningún comando. Se vuelve a aplicar en cada arranque.

@@ -17,11 +17,25 @@ test('xrandr: salida primaria o la primera conectada', () => {
   assert.equal(d.parsePrimaryOutput('a;rm connected primary'), null);
 });
 
+const XI = `⎡ Virtual core pointer                    	id=2	[master pointer  (3)]
+⎜   ↳ Virtual core XTEST pointer              	id=4	[slave  pointer  (2)]
+⎜   ↳ Atmel maXTouch Digitizer                	id=10	[slave  pointer  (2)]
+⎣ Virtual core keyboard                   	id=3	[master keyboard (2)]
+    ↳ Atmel maXTouch Digitizer keyboard       	id=11	[slave  keyboard (3)]`;
+
+test('xinput: solo los punteros táctiles', () => {
+  assert.deepEqual(d.parseTouchIds(XI), ['10']);
+  assert.deepEqual(d.parseTouchIds(''), []);
+});
+
 test('applyOrientation llama a xrandr con argumentos fijos', async () => {
   const calls = [];
-  const exec = async (f, a) => { calls.push([f, ...a]); return OUT; };
+  const exec = async (f, a) => { calls.push([f, ...a]); return f === 'xinput' ? XI : OUT; };
   assert.equal(await d.applyOrientation('left', exec), true);
-  assert.deepEqual(calls, [['xrandr', '--query'], ['xrandr', '--output', 'eDP-1', '--rotate', 'left']]);
+  assert.deepEqual(calls, [
+    ['xrandr', '--query'], ['xrandr', '--output', 'eDP-1', '--rotate', 'left'], ['xinput', 'list'],
+    ['xinput', 'set-prop', '10', 'Coordinate Transformation Matrix', '0', '-1', '1', '1', '0', '0', '0', '0', '1'],
+  ]);
   calls.length = 0;
   assert.equal(await d.applyOrientation('keep', exec), false);
   assert.equal(calls.length, 0);

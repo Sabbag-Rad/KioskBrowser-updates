@@ -219,9 +219,12 @@ $('form-login').addEventListener('submit', async (ev) => {
   const e = $('login-error');
   e.hidden = true;
   cargandoLogin(true);
-  const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('clave').value });
+  // Se entra con usuario o con correo: un usuario sin «@» es la cuenta <usuario>@sabbagradiologos.com en Supabase.
+  const u = $('email').value.trim().toLowerCase();
+  const email = u.includes('@') ? u : `${u}@sabbagradiologos.com`;
+  const { error } = await sb.auth.signInWithPassword({ email, password: $('clave').value });
   $('clave').value = '';
-  if (error) { cargandoLogin(false); e.textContent = 'Correo o contraseña incorrectos'; e.hidden = false; return; }
+  if (error) { cargandoLogin(false); e.textContent = 'Usuario o contraseña incorrectos'; e.hidden = false; return; }
   await verificarAdmin();
 });
 
